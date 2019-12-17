@@ -21,6 +21,8 @@
 # See https://www.nexedi.com/licensing for rationale and options.
 #
 ##############################################################################
+import operator
+import numpy as np
 from AccessControl import ClassSecurityInfo
 from Products.ERP5Type import Permissions, PropertySheet
 from erp5.component.document.BigFile import BigFile
@@ -157,20 +159,76 @@ class DataArray(BigFile):
 
   def _range_request_handler(self, REQUEST, RESPONSE):
     # convert ranges from bytes to array indices
+    zbigarray = self.getArray()
     slice_index = REQUEST.get('slice_index', None)
-    if slice_index is not None:
+    start_date = REQUEST.get('start_date', None)
+    stop_date = REQUEST.get('stop_date', None)
+    has_slice_index = slice_index is not None
+    has_date_range = start_date is not None and stop_date is not None
+    if has_slice_index or has_date_range:
       RESPONSE.setHeader("Content-Type", "application/octet-stream")
-      slice_index_list = []
-      for index in slice_index:
-        slice_index_list.append(slice(index.get('start'),
-                                      index.get('stop'),
-                                      index.get('step')))
+      if has_slice_index:
+        slice_index_list = []
+        for index in slice_index:
+          slice_index_list.append(slice(index.get('start'),
+                                        index.get('stop'),
+                                        index.get('step')))
+      else:  # -> has_date_range
+        slice_index_list = self._get_date_slice_index_list(zbigarray, start_date, stop_date)
+
       list_index = REQUEST.get('list_index', None)
-      view = self.getArray()[tuple(slice_index_list)]
+      view = zbigarray[tuple(slice_index_list)]
       return (view if list_index is None else view[list_index]).tobytes()
 
-    data = ArrayByteIter(self.getArray())
+    data = ArrayByteIter(zbigarray)
     return self._iter_range(REQUEST, RESPONSE, data)
+
+  def _get_date_slice_index_list(self, zbigarray, start_date, stop_date):
+    """Return a slice using the earliest qualifying start date and
+    the latest qualifying stop date, selecting the first occurrence
+    in case of duplicate dates.
+    """
+
+    # Process records in chunks to avoid loading the entire array
+    # into memory.
+    size = zbigarray.size
+    if size == 0:
+      return [slice(0, 0)]
+    start_date, stop_date = (np.datetime64(d) for d in (start_date, stop_date))
+    rows_per_chunk = max(1, (1 << 20) // zbigarray.itemsize)
+    start_index = stop_index = None
+    start_value = stop_value = None
+    for chunk_start in range(0, size, rows_per_chunk):
+      view = zbigarray[chunk_start:chunk_start + rows_per_chunk]
+      start_value, start_index = _update_boundary(
+        view['start_date'], start_date, chunk_start,
+        start_value, start_index,
+        matches=operator.ge,
+        is_better=operator.lt,
+        select_index=np.argmin,
+      )
+      stop_value, stop_index = _update_boundary(
+        view['stop_date'], stop_date, chunk_start,
+        stop_value, stop_index,
+        matches=operator.le,
+        is_better=operator.gt,
+        select_index=np.argmax,
+      )
+    if start_index is None or stop_index is None:
+      return [slice(0, 0)]
+    return [slice(start_index, stop_index + 1)]
+
+
+def _update_boundary(
+  date_view, date, chunk_start, best_value, best_index, matches, is_better, select_index
+):
+  valid_idx = np.where(matches(date_view, date))[0]
+  if len(valid_idx):
+    local_index = valid_idx[select_index(date_view[valid_idx])]
+    candidate_value = date_view[local_index]
+    if best_value is None or is_better(candidate_value, best_value):
+      return candidate_value, chunk_start + local_index
+  return best_value, best_index
 
 
 class ArrayByteIter(object):
