@@ -222,3 +222,52 @@ class TestDataArray(BigFileTestCase):
                      'application/octet-stream')
     self.assertEqual(request.RESPONSE.stdout.getvalue(), b'')
     self.assertEqual(ret, expected)
+
+  def testDataArrayDateRangeRequest(self):
+    """Test start_date/stop_date filtering selects the earliest starting and
+    latest stopping records falling in range.
+    """
+    data_array = self.portal.data_array_module.newContent(portal_type='Data Array')
+    self.addCleanup(self._removeDocument, data_array)
+    dtype = np.dtype([
+      ('start_date', 'M8[D]'),
+      ('stop_date', 'M8[D]'),
+      ('value', np.int64),
+    ])
+    records = np.array([
+      ('2026-01-10', '2026-01-13', 100),
+      ('2026-01-10', '2026-01-14', 101),
+      ('2026-01-15', '2026-01-20', 102),
+      ('2026-01-15', '2026-01-21', 103),
+      ('2026-01-20', '2026-01-25', 104),
+      ('2026-01-25', '2026-01-28', 105),
+      ('2026-01-25', '2026-01-29', 106),
+      ('2026-01-30', '2026-02-02', 107),
+    ], dtype=dtype)
+    data_array.initArray((len(records),), records.dtype)
+    data_array.getArray()[:] = records
+    self.tic()
+
+    # GET with start_date/stop_date -> sub-view of records whose dates fall
+    # within the range. Among the duplicated start dates (== the lower bound),
+    # the FIRST occurrence is selected (argmin/argmax tie-break).
+    request = get()
+    request.form['start_date'] = '2026-01-15'
+    request.form['stop_date'] = '2026-01-25'
+    ret = data_array.index_html(request, request.RESPONSE)
+    self.assertEqual(request.RESPONSE.getStatus(), 200)
+    self.assertEqual(request.RESPONSE.getHeader('Content-Type'),
+                     'application/octet-stream')
+    self.assertEqual(request.RESPONSE.stdout.getvalue(), b'')
+    self.assertEqual(ret, records[2:5].tobytes())
+
+    # no record falls in the requested range -> empty slice
+    request = get()
+    request.form['start_date'] = '2026-02-10'
+    request.form['stop_date'] = '2026-02-20'
+    ret = data_array.index_html(request, request.RESPONSE)
+    self.assertEqual(request.RESPONSE.getStatus(), 200)
+    self.assertEqual(request.RESPONSE.getHeader('Content-Type'),
+                     'application/octet-stream')
+    self.assertEqual(request.RESPONSE.stdout.getvalue(), b'')
+    self.assertEqual(ret, records[0:0].tobytes())
