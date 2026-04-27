@@ -105,5 +105,5 @@ if six.PY2:
 from Products.ERP5Type.patches.PropertyManager import ERP5PropertyManager
 from Products.ERP5Type.Core.Workflow import ValidationFailed
 if WITH_LEGACY_WORKFLOW:
-  from Products.ERP5Type.patches.DCWorkflow import ERP5TransitionDefinition
+  from Products.ERP5Type.patches.DCWorkflow_py2 import ERP5TransitionDefinition
 from Products.ERP5Type.patches.BTreeFolder2 import ERP5BTreeFolder2Base

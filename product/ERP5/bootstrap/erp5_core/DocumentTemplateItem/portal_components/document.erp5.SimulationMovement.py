@@ -219,7 +219,8 @@ class SimulationMovement(PropertyRecordableMixin, Movement, ExplainableMixin):
       the parent applied rule decide wether this movement is accountable
       or not.
     """
-    return self.getParentValue().isAccountable(self)
+    parent_value = self.getParentValue()
+    return parent_value != None and parent_value.isAccountable(self)
 
 
   #######################################################

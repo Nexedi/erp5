@@ -265,16 +265,7 @@ class LazyIndexationParameterList(tuple):
     except KeyError:
       value = getattr(document, attribute, None)
       if callable(value):
-        try:
-          value = value()
-        except ConflictError:
-          raise
-        except Exception:
-          LOG('SQLCatalog', WARNING,
-            'Failed to call method %s on %r' % (attribute, document),
-            error=True,
-          )
-          value = None
+        value = value()
       self._global_cache[global_cache_key] = value
     return value
 
