@@ -28,9 +28,11 @@
 
 import json
 import requests
+import zope.interface
 from AccessControl import ClassSecurityInfo
 from Products.ERP5Type import Permissions
 from Products.ERP5Type.XMLObject import XMLObject
+from erp5.component.interface.ILLMConnector import ILLMConnector
 
 # These models accept function tools on /v1/responses only.
 RESPONSES_ONLY_TOOL_MODEL_PREFIX_TUPLE = ('gpt-5', 'o1', 'o3', 'o4')
@@ -61,6 +63,7 @@ TERMINAL_STATUS_TUPLE = ('completed', 'failed', 'incomplete', 'cancelled')
 # request and the answer. Do not send secret data to an untrusted provider.
 
 
+@zope.interface.implementer(ILLMConnector)
 class OpenaiConnector(XMLObject):
   meta_type = "ERP5 Openai Connector"
   portal_type = "Openai Connector"
