@@ -411,7 +411,9 @@ class OpenaiConnector(XMLObject):
         "Call with api_style='responses', or call with background=False.")
     if timeout is None:
       if background:
-        timeout = BACKGROUND_TIMEOUT
+        # The Timeout property of the connector wins: one slow provider
+        # (Foundry) needs more than BACKGROUND_TIMEOUT to accept one request.
+        timeout = self._getTimeout(BACKGROUND_TIMEOUT)
       else:
         timeout = self._getTimeout()
     base_url = self._getBaseUrl()
