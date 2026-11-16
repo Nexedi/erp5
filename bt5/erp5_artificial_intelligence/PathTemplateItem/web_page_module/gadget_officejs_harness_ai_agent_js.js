@@ -148,10 +148,27 @@
     .allowPublicAcquisition('notifyCancelRequested', function () {
       return this.cancelProcessing();
     })
+    // Called by the tool manager as soon as each tool call is done.
+    .allowPublicAcquisition('notifyToolResult', function (argument_list) {
+      var gadget = this,
+        client_tool_result = argument_list[0];
+      gadget.tool_message_list.push({
+        role: "tool",
+        tool_call_id: client_tool_result.tool_call_id,
+        name: client_tool_result.name,
+        content: client_tool_result.content,
+        sub_message_list: client_tool_result.message_list,
+        duration_ms: client_tool_result.duration_ms
+      });
+      if (client_tool_result.execution_plan !== undefined) {
+        return gadget.gadget_chat_ui.showMessage({tool_message_list: gadget.tool_message_list,
+                                                  execution_plan: client_tool_result.execution_plan});
+      }
+      return gadget.gadget_chat_ui.showMessage({tool_message_list: gadget.tool_message_list});
+    })
     .declareMethod('cancelProcessing', function () {
       var gadget = this,
         queue_loop = gadget.processing_queue,
-        execution_plan,
         content;
       if (!queue_loop) {
         return;
@@ -159,8 +176,6 @@
       gadget.processing_queue = null;
       queue_loop.cancel("Cancelled by user");
 
-      execution_plan = gadget.execution_plan;
-      gadget.execution_plan = null;
       // Keep what the model already wrote, including the turn it was
       // streaming when the user cancelled.
       content = joinAnswerText(gadget.answer_text_list, gadget.streaming_text);
@@ -171,17 +186,21 @@
         content: "Cancelled by user"
       });
 
-      return new RSVP.Queue(RSVP.all([
-        gadget.gadget_chat_ui.showMessage({ content: content, reasoning: "", tool_message_list: gadget.tool_message_list, execution_plan: execution_plan }),
-        gadget.storeTaskResult(
-          gadget.options.jio_key,
-          {
-            tool_message_list: JSON.stringify(gadget.tool_message_list),
-            content: content,
-            execution_plan: execution_plan ? JSON.stringify(execution_plan) : ""
-          }
-        )
-      ]))
+      return gadget.tool_manager.getExecutionPlan()
+        .push(function (execution_plan) {
+          return RSVP.all([
+            gadget.tool_manager.clean(),
+            gadget.gadget_chat_ui.showMessage({ content: content, reasoning: "", tool_message_list: gadget.tool_message_list }),
+            gadget.storeTaskResult(
+              gadget.options.jio_key,
+              {
+                tool_message_list: JSON.stringify(gadget.tool_message_list),
+                content: content,
+                execution_plan: execution_plan ? JSON.stringify(execution_plan) : ""
+              }
+            )
+          ]);
+        })
         .push(function () {
           return gadget.gadget_chat_ui.cancelProcessing();
         })
@@ -283,8 +302,7 @@
           return new RSVP.Queue()
             .push(function () {
               return gadget.gadget_chat_ui && gadget.gadget_chat_ui.showMessage({
-                tool_message_list: gadget.tool_message_list,
-                execution_plan: gadget.execution_plan
+                tool_message_list: gadget.tool_message_list
               });
             })
             .push(function () {
@@ -353,7 +371,10 @@
             }] : []);
           return gadget.gadget_chat_ui.getMessageList(compaction ? compaction.summarized_before_int_index : 0)
             .push(function (history) {
-              return [head_message_list, history];
+              return gadget.tool_manager.setExecutionPlan(history.execution_plan)
+                .push(function () {
+                  return [head_message_list, history];
+                });
             });
         })
         .push(function (result_list) {
@@ -408,8 +429,7 @@
         content: joinAnswerText(gadget.answer_text_list, partial.content),
         reasoning: partial.reasoning,
         streaming: true,
-        tool_message_list: gadget.tool_message_list || [],
-        execution_plan: gadget.execution_plan
+        tool_message_list: gadget.tool_message_list || []
       });
     })
     .declareJob('processTask', function (max_loop_count) {
@@ -430,11 +450,9 @@
 
       function loopError(e) {
         var content = joinAnswerText(gadget.answer_text_list, ""),
-          execution_plan = gadget.execution_plan,
           message = e && e.message ? e.message : String(e),
           stack = e && e.stack ? String(e.stack) : "";
         gadget.processing_queue = null;
-        gadget.execution_plan = null;
         // only put inside the trace, to not send back to llm
         gadget.tool_message_list.push({
           role: "note",
@@ -442,17 +460,21 @@
           content: "Error: " + (stack.indexOf(message) !== -1 ? stack :
               message + (stack ? "\n\n" + stack : ""))
         });
-        return new RSVP.Queue(RSVP.all([
-          gadget.gadget_chat_ui.showMessage({ content: content, reasoning: "", tool_message_list: gadget.tool_message_list, execution_plan: execution_plan }),
-          gadget.storeTaskResult(
-            gadget.options.jio_key,
-            {
-              tool_message_list: JSON.stringify(gadget.tool_message_list),
-              content: content,
-              execution_plan: execution_plan ? JSON.stringify(execution_plan) : ""
-            }
-          )
-        ]))
+        return gadget.tool_manager.getExecutionPlan()
+          .push(function (execution_plan) {
+            return RSVP.all([
+              gadget.tool_manager.clean(),
+              gadget.gadget_chat_ui.showMessage({ content: content, reasoning: "", tool_message_list: gadget.tool_message_list }),
+              gadget.storeTaskResult(
+                gadget.options.jio_key,
+                {
+                  tool_message_list: JSON.stringify(gadget.tool_message_list),
+                  content: content,
+                  execution_plan: execution_plan ? JSON.stringify(execution_plan) : ""
+                }
+              )
+            ]);
+          })
           .push(function () {
             // Unlike on cancel, the queued posts are kept, but not sent.
             return gadget.gadget_chat_ui.stopProcessing();
@@ -467,8 +489,7 @@
       // the one of the turns with tool calls, with the timing and usage of
       // the last LLM request (final_result).
       function completeTask(final_content, reasoning, final_result) {
-        var execution_plan = gadget.execution_plan,
-          content = joinAnswerText(gadget.answer_text_list, final_content);
+        var content = joinAnswerText(gadget.answer_text_list, final_content);
         if (reasoning || final_result) {
           gadget.tool_message_list.push({
             role: "assistant",
@@ -488,22 +509,25 @@
               "from the cache." : "") +
             " LLM requests took " + (usage_totals.duration_ms / 1000).toFixed(1) + "s."
         });
-        return new RSVP.Queue(RSVP.all([
-          gadget.gadget_chat_ui.showMessage({ content: content, reasoning: "", tool_message_list: gadget.tool_message_list, execution_plan: execution_plan }),
-          gadget.storeTaskResult(
-            gadget.options.jio_key,
-            {
-              tool_message_list: JSON.stringify(gadget.tool_message_list),
-              content: content,
-              execution_plan: execution_plan ? JSON.stringify(execution_plan) : ""
-            }
-          )
-        ]))
+        return gadget.tool_manager.getExecutionPlan()
+          .push(function (execution_plan) {
+            return RSVP.all([
+              gadget.tool_manager.clean(),
+              gadget.gadget_chat_ui.showMessage({ content: content, reasoning: "", tool_message_list: gadget.tool_message_list }),
+              gadget.storeTaskResult(
+                gadget.options.jio_key,
+                {
+                  tool_message_list: JSON.stringify(gadget.tool_message_list),
+                  content: content,
+                  execution_plan: execution_plan ? JSON.stringify(execution_plan) : ""
+                }
+              )
+            ]);
+          })
           .push(function () {
             return gadget.gadget_chat_ui.stopProcessing();
           })
           .push(function (queued_message_list) {
-            gadget.execution_plan = null;
             if (queued_message_list.length) {
               return gadget.processTask(max_loop_count);
             }
@@ -536,8 +560,7 @@
                 content: "Turn limit of " + max_loop_count + " reached - asking the model for a final answer without tools"
               });
               return gadget.gadget_chat_ui.showMessage({
-                tool_message_list: gadget.tool_message_list,
-                execution_plan: gadget.execution_plan
+                tool_message_list: gadget.tool_message_list
               })
                 .push(function () {
                   return gadget.compactMessageList(message_list.concat([
@@ -570,37 +593,20 @@
           queue_loop
             .push(function () {
               return gadget.tool_manager.runToolCallList(pending_result.tool_calls, message_list, {
-                finish_reason: pending_result.finish_reason
+                finish_reason: pending_result.finish_reason,
+                notify_tool_result: true
               });
             })
             .push(function (tool_round) {
-              var i, client_tool_result;
-              for (i = 0; i < tool_round.result_list.length; i += 1) {
-                client_tool_result = tool_round.result_list[i];
-                // The tool message sent to the model, with the trace of a
-                // sub-agent for the page.
-                gadget.tool_message_list.push({
-                  role: "tool",
-                  tool_call_id: client_tool_result.tool_call_id,
-                  name: client_tool_result.name,
-                  content: client_tool_result.content,
-                  sub_message_list: client_tool_result.message_list,
-                  duration_ms: client_tool_result.duration_ms
-                });
-                if (client_tool_result.execution_plan !== undefined) {
-                  gadget.execution_plan = client_tool_result.execution_plan;
-                }
+              tool_round.result_list.forEach(function (client_tool_result) {
                 window.ChatToolCommon.addUsageTotals(usage_totals, client_tool_result.usage_totals);
-              }
-              return gadget.gadget_chat_ui.showMessage({tool_message_list: gadget.tool_message_list, execution_plan: gadget.execution_plan })
-                .push(function () {
-                  return loop_call(
-                    loop_count + 1,
-                    message_list.concat(tool_round.message_list),
-                    null,
-                    {}
-                  );
-                });
+              });
+              return loop_call(
+                loop_count + 1,
+                message_list.concat(tool_round.message_list),
+                null,
+                {}
+              );
             })
             .push(undefined, loopError);
           return;
@@ -657,7 +663,7 @@
               }
               // The reasoning of this turn is now in the trace, with its
               // tool calls.
-              return gadget.gadget_chat_ui.showMessage({reasoning: "", tool_message_list: gadget.tool_message_list, execution_plan: gadget.execution_plan })
+              return gadget.gadget_chat_ui.showMessage({reasoning: "", tool_message_list: gadget.tool_message_list })
                 .push(function () {
                   return loop_call(
                     loop_count + 1,
@@ -693,8 +699,7 @@
                 content: e.message + " - the proactive estimate missed this, compacting harder and retrying"
               });
               return gadget.gadget_chat_ui.showMessage({
-                tool_message_list: gadget.tool_message_list,
-                execution_plan: gadget.execution_plan
+                tool_message_list: gadget.tool_message_list
               })
                 .push(function () {
                   return gadget.compactMessageList(message_list, window.ChatToolCommon.PANIC_KEEP_RECENT_TOKEN_BUDGET);
@@ -718,8 +723,7 @@
                 " in " + Math.round(delay / 1000) + "s"
             });
             return gadget.gadget_chat_ui.showMessage({
-              tool_message_list: gadget.tool_message_list,
-              execution_plan: gadget.execution_plan
+              tool_message_list: gadget.tool_message_list
             })
               .push(function () {
                 return RSVP.delay(delay);

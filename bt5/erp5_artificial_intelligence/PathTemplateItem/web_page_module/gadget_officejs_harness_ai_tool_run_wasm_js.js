@@ -4,6 +4,7 @@
   "use strict";
 
   rJS(window)
+    .declareAcquiredMethod("runSandboxJob", "runSandboxJob")
     .declareMethod('getDefinition', function () {
       return {
         name: "run_wasm",
@@ -46,7 +47,7 @@
         calls: args.calls,
         dump_memory: args.dump_memory
       };
-      return new RSVP.Queue(window.ChatToolCommon.runSandboxJob("wasm", spec, args.timeout_ms))
+      return this.runSandboxJob("wasm", spec, args.timeout_ms)
         .push(function (result) {
           var lines, i, call;
           if (!result.ok) {

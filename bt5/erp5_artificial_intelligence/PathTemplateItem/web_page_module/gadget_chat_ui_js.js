@@ -149,11 +149,17 @@
   }
 
 
+  // execution_plan: the last plan stored with an answer, or null.
   function postListToHistory(post_list, summarized_before_int_index) {
-    var history = { message_list: [], cut_list: [] },
+    var history = { message_list: [], cut_list: [], execution_plan: null },
       kept_list = post_list.filter(function (post) {
         return (post.int_index || 0) >= summarized_before_int_index;
       });
+    post_list.forEach(function (post) {
+      if (post.execution_plan) {
+        history.execution_plan = JSON.parse(post.execution_plan);
+      }
+    });
     kept_list.forEach(function (post, index) {
       var message = postToMessage(post);
       if (post.response) {

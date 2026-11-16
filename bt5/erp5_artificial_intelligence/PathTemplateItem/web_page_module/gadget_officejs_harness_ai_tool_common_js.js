@@ -1,18 +1,12 @@
-/*global window, document, Worker, URL, RSVP, setTimeout, clearTimeout, fetch */
+/*global window, URL, RSVP, fetch */
 /*jslint nomen: true, indent: 2, maxerr: 3 */
-(function (window, document) {
+(function (window) {
   "use strict";
 
 
-  var SANDBOX_WORKER_URL = new URL(
-      "gadget_officejs_harness_ai_sandbox_worker.js",
-      (document.currentScript && document.currentScript.src) || document.baseURI
-    ).href,
-    SANDBOX_DEFAULT_TIMEOUT_MS = 10000,
-    SANDBOX_MAX_TIMEOUT_MS = 120000,
-    // Long tool results (PDF text, fetched pages) are read in windows of at
-    // most TEXT_WINDOW_CHARS, or searched with a regular expression.
-    TEXT_WINDOW_CHARS = 30000,
+  // Long tool results (PDF text, fetched pages) are read in windows of at
+  // most TEXT_WINDOW_CHARS, or searched with a regular expression.
+  var TEXT_WINDOW_CHARS = 30000,
     TEXT_SEARCH_MAX_MATCHES = 40,
     TEXT_SEARCH_CONTEXT_CHARS = 150,
     // A longer match (eg. of a greedy pattern) is cut, so that a search
@@ -294,69 +288,6 @@
   }
 
 
-  function runSandboxJob(kind, payload, timeout_ms) {
-    var budget = Math.min(Math.max(Number(timeout_ms) || SANDBOX_DEFAULT_TIMEOUT_MS, 100), SANDBOX_MAX_TIMEOUT_MS),
-      settled = false,
-      worker,
-      timer;
-
-    function cleanup() {
-      settled = true;
-      clearTimeout(timer);
-      worker.terminate();
-    }
-
-    return new RSVP.Promise(function (resolve) {
-      worker = new Worker(SANDBOX_WORKER_URL);
-      function finish(value) {
-        if (settled) { return; }
-        cleanup();
-        resolve(value);
-      }
-      timer = setTimeout(function () {
-        finish({ ok: false, error: "execution exceeded " + budget + " ms and was terminated" });
-      }, budget);
-      worker.onmessage = function (event) {
-        var data = event.data;
-        // A loaded library (eg. pdf.js, when it detects it is itself
-        // running inside a Worker rather than a real main thread) can post
-        // its own, unrelated messages on this same channel - only react to
-        // a reply that actually matches the job this handler is waiting on.
-        if (!data || data.id !== "run_wasm") {
-          return;
-        }
-        finish(data.ok ? data.result : { ok: false, error: data.error, stack: data.stack });
-      };
-      worker.onerror = function (event) {
-        finish({
-          ok: false,
-          error: "worker error: " + (event.message || "unknown") +
-            (event.filename ? " at " + event.filename + ":" + event.lineno + ":" + event.colno : "")
-        });
-      };
-      worker.postMessage({ id: "run_wasm", kind: kind, payload: payload });
-    }, function canceller() {
-      if (settled) { return; }
-      cleanup();
-    });
-  }
-
-  function runJsCode(code, args, libraries) {
-    return new RSVP.Queue(runSandboxJob("js", { code: code, args: args, libraries: libraries }))
-      .push(function (result) {
-        var parts = [];
-        if (result.logs && result.logs.length) {
-          parts.push("console:\n" + result.logs.join("\n"));
-        }
-        if (result.ok) {
-          parts.push("result:\n" + (result.resultText || "(undefined)"));
-        } else {
-          parts.push("ERROR: " + result.error + (result.stack ? "\n" + result.stack : ""));
-        }
-        return parts.join("\n\n");
-      });
-  }
-
   function noLocation() {
     return "";
   }
@@ -437,8 +368,6 @@
     searchText: searchText,
     readTextWindow: readTextWindow,
     htmlToText: htmlToText,
-    runSandboxJob: runSandboxJob,
-    runJsCode: runJsCode,
     createUsageTotals: createUsageTotals,
     addUsageTotals: addUsageTotals,
     MAX_RETRY_COUNT: MAX_RETRY_COUNT,
@@ -447,4 +376,4 @@
     isRetryAllowed: isRetryAllowed,
     getRetryDelay: getRetryDelay
   };
-}(window, document));
+}(window));

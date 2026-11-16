@@ -1,4 +1,4 @@
-/*global window, rJS, RSVP */
+/*global window, document, rJS, RSVP */
 /*jslint nomen: true, indent: 2, maxerr: 3 */
 (function (window, rJS, RSVP) {
   "use strict";
@@ -246,47 +246,6 @@
     return runClientToolCall(tool_call, tool_list);
   }
 
-  function runClientToolCallList(tool_call_list, message_list, tool_list, excluded_tool_name_list) {
-    var queue, result_list;
-
-    // Tools hidden from this caller (eg. spawn_subagent for a sub-agent)
-    // are not run even if the model calls them anyway.
-    if (excluded_tool_name_list && excluded_tool_name_list.length) {
-      tool_list = tool_list.filter(function (tool) {
-        return excluded_tool_name_list.indexOf(tool.definition.name) === -1;
-      });
-    }
-
-    if (!tool_call_list.some(function (tool_call) {
-        var tool = findClientTool(tool_call.function.name, tool_list);
-        return Boolean(tool && tool.definition && tool.definition.executionMode === "sequential");
-      })) {
-      return RSVP.all(tool_call_list.map(function (tool_call) {
-        return runOneClientToolCall(tool_call, message_list, tool_list);
-      }));
-    }
-
-    // At least one call in this round targets a tool that mutates shared
-    // gadget state (e.g. execution_plan, define_tool) - run
-    // the whole round one at a time instead of in parallel, so two such
-    // calls in the same round can never race each other.
-    queue = new RSVP.Queue();
-    result_list = [];
-    tool_call_list.forEach(function (tool_call, i) {
-      queue
-        .push(function () {
-          return runOneClientToolCall(tool_call, message_list, tool_list);
-        })
-        .push(function (result) {
-          result_list[i] = result;
-        });
-    });
-    return queue.push(function () {
-      return result_list;
-    });
-  }
-
-
   function getNotRunToolResultList(tool_call_list, content) {
     return tool_call_list.map(function (tool_call) {
       return {
@@ -333,6 +292,7 @@
     .declareAcquiredMethod("refreshMcpServerAuth", "refreshMcpServerAuth")
     .declareAcquiredMethod("getDefinedToolList", "getDefinedToolList")
     .declareAcquiredMethod("storeDefinedTool", "storeDefinedTool")
+    .declareAcquiredMethod("notifyToolResult", "notifyToolResult")
 
     .declareMethod('render', function (options) {
       var gadget = this;
@@ -412,6 +372,61 @@
             });
         });
     })
+    // For the tools: runs a job ("js", "wasm" or "compile_check") of the
+    // sandbox worker, isolated from the application and without network.
+    .allowPublicAcquisition('runSandboxJob', function (argument_list) {
+      // A new iframe for each job, removed at its end: an iframe gadget
+      // needs an element in the document, where the tool manager is not yet
+      // when its sub gadgets are declared.
+      var gadget = this,
+        // Holds the element of the gadget, which declareGadget replaces by
+        // a copy: removing it removes the iframe, even if the declaration
+        // failed.
+        container = document.createElement("div");
+
+      gadget.element.querySelector(".sandbox").appendChild(container);
+      return gadget.declareGadget("../sandbox/gadget_officejs_harness_ai_sandbox.html", {
+        scope: "sandbox",
+        sandbox: "iframe",
+        element: container.appendChild(document.createElement("div"))
+      })
+        .push(function (sandbox_gadget) {
+          return sandbox_gadget.render(argument_list[0], argument_list[1], argument_list[2]);
+        })
+        .push(function (result) {
+          container.parentNode.removeChild(container);
+          return result;
+        }, function (error) {
+          container.parentNode.removeChild(container);
+          throw error;
+        });
+    })
+    // Called by the agent when the processing ends, once its answer is
+    // stored: removes what the cancelled jobs left, and the execution plan
+    // is no more the one updated by the processing.
+    .declareMethod('clean', function () {
+      var element = this.element.querySelector(".sandbox");
+      while (element.firstChild) {
+        element.removeChild(element.firstChild);
+      }
+      return this.getDeclaredGadget("tool_execution_plan")
+        .push(function (tool_gadget) {
+          return tool_gadget.clean();
+        });
+    })
+    .declareMethod('setExecutionPlan', function (execution_plan) {
+      return this.getDeclaredGadget("tool_execution_plan")
+        .push(function (tool_gadget) {
+          return tool_gadget.setExecutionPlan(execution_plan);
+        });
+    })
+    // The execution plan set or updated by the processing, or null.
+    .declareMethod('getExecutionPlan', function () {
+      return this.getDeclaredGadget("tool_execution_plan")
+        .push(function (tool_gadget) {
+          return tool_gadget.getExecutionPlan();
+        });
+    })
     .declareMethod('getToolPromptList', function () {
       return [
         { role: "system", content: TOOL_CALL_REPEAT_SYSTEM_PROMPT }
@@ -428,36 +443,76 @@
       return getToolDefinitionList(this.tool_list, argument_list[0], argument_list[1]);
     })
     .declareMethod('runToolCallList', function (tool_call_list, message_list, option_dict) {
-      var gadget = this;
+      var gadget = this,
+        tool_list = gadget.tool_list,
+        result_list = [];
       option_dict = option_dict || {};
-      return new RSVP.Queue()
-        .push(function () {
+
+      // Tools hidden from this caller (eg. spawn_subagent for a sub-agent)
+      // are not run even if the model calls them anyway.
+      if (option_dict.excluded_tool_name_list && option_dict.excluded_tool_name_list.length) {
+        tool_list = tool_list.filter(function (tool) {
+          return option_dict.excluded_tool_name_list.indexOf(tool.definition.name) === -1;
+        });
+      }
+
+      return gadget.getDeclaredGadget("tool_read_tool_output")
+        .push(function (read_tool_output) {
+          var queue;
           if (option_dict.turn_limit_reached) {
-            return getNotRunToolResultList(tool_call_list, TURN_LIMIT_TOOL_CALL_RESULT);
+            result_list = getNotRunToolResultList(tool_call_list, TURN_LIMIT_TOOL_CALL_RESULT);
+            return option_dict.notify_tool_result && RSVP.all(result_list.map(function (tool_result) {
+              return gadget.notifyToolResult(tool_result);
+            }));
           }
           if (option_dict.finish_reason === "length") {
-            return getNotRunToolResultList(tool_call_list, TRUNCATED_TOOL_CALL_RESULT);
+            result_list = getNotRunToolResultList(tool_call_list, TRUNCATED_TOOL_CALL_RESULT);
+            return option_dict.notify_tool_result && RSVP.all(result_list.map(function (tool_result) {
+              return gadget.notifyToolResult(tool_result);
+            }));
           }
-          return runClientToolCallList(tool_call_list, message_list, gadget.tool_list,
-            option_dict.excluded_tool_name_list);
-        })
-        .push(function (result_list) {
-          // A too large content is cut by read_tool_output, which keeps the
-          // full text for the model to read the rest.
-          return gadget.getDeclaredGadget("tool_read_tool_output")
-            .push(function (read_tool_output) {
-              return RSVP.all(result_list.map(function (tool_result) {
+          if (!tool_call_list.some(function (tool_call) {
+              var tool = findClientTool(tool_call.function.name, tool_list);
+              return Boolean(tool && tool.definition && tool.definition.executionMode === "sequential");
+            })) {
+            return RSVP.all(tool_call_list.map(function (tool_call, i) {
+              return new RSVP.Queue(runOneClientToolCall(tool_call, message_list, tool_list))
+                .push(function (tool_result) {
+                  result_list[i] = tool_result;
+                  return read_tool_output.limitToolOutput(tool_result.content);
+                })
+                .push(function (content) {
+                  result_list[i].content = content;
+                  if (option_dict.notify_tool_result) {
+                    return gadget.notifyToolResult(result_list[i]);
+                  }
+                });
+            }));
+          }
+          // At least one call in this round targets a tool that mutates shared
+          // gadget state (e.g. execution_plan, define_tool) - run
+          // the whole round one at a time instead of in parallel, so two such
+          // calls in the same round can never race each other.
+          queue = new RSVP.Queue();
+          tool_call_list.forEach(function (tool_call, i) {
+            queue
+              .push(function () {
+                return runOneClientToolCall(tool_call, message_list, tool_list);
+              })
+              .push(function (tool_result) {
+                result_list[i] = tool_result;
                 return read_tool_output.limitToolOutput(tool_result.content);
-              }));
-            })
-            .push(function (content_list) {
-              result_list.forEach(function (tool_result, i) {
-                tool_result.content = content_list[i];
+              })
+              .push(function (content) {
+                result_list[i].content = content;
+                if (option_dict.notify_tool_result) {
+                  return gadget.notifyToolResult(result_list[i]);
+                }
               });
-              return result_list;
-            });
+          });
+          return queue;
         })
-        .push(function (result_list) {
+        .push(function () {
           return {
             message_list: result_list.map(function (tool_result) {
               return {

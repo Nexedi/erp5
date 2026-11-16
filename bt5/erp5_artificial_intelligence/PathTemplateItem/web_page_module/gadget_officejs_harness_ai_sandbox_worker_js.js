@@ -1,44 +1,20 @@
-/*global self, WebAssembly, TextEncoder, TextDecoder, btoa, atob, importScripts, indexedDB, fetch, eval */
+/*global self, WebAssembly, TextEncoder, TextDecoder, btoa, atob, importScripts */
 
+// Loaded with importScripts(), after watr.js (which sets self.wat2wasm), by
+// the blob worker of gadget_officejs_harness_ai_sandbox.js, in the
+// isolated origin of the "sandbox" Web Section, whose Content-Security-Policy
+// it inherits: no network, scripts only from this site and the allowed CDNs.
 (function (self) {
   "use strict";
 
-  importScripts('watr.js');
-  var wat2wasm = self.wat2wasm;
-
-  var LIBRARY_DB_NAME = 'gadget_chat_library_cache';
-  var LIBRARY_DB_STORE = 'libs';
-
-  function openLibraryDb() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(LIBRARY_DB_NAME, 1);
-      req.onupgradeneeded = () => { req.result.createObjectStore(LIBRARY_DB_STORE); };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  function libraryDbGet(db, key) {
-    return new Promise((resolve, reject) => {
-      const req = db.transaction(LIBRARY_DB_STORE, 'readonly').objectStore(LIBRARY_DB_STORE).get(key);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  function libraryDbPut(db, key, value) {
-    return new Promise((resolve, reject) => {
-      const req = db.transaction(LIBRARY_DB_STORE, 'readwrite').objectStore(LIBRARY_DB_STORE).put(value, key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
-  }
+  var wat2wasm = self.wat2wasm,
+    LIBRARY_HOST_HINT = 'cdnjs.cloudflare.com, cdn.jsdelivr.net or unpkg.com';
 
   /**
-   * Resolve a bare https:// URL into a fetchable entry. `global` is left
-   * null and loadLibraries() auto-detects it after eval. `.mjs` URLs are
+   * Resolve a bare https:// URL into a loadable entry. `global` is left
+   * null and loadLibraries() auto-detects it after loading. `.mjs` URLs are
    * treated as ES modules (dynamic `import()`), everything else as a
-   * classic/UMD script (indirect `eval`).
+   * classic/UMD script (`importScripts()`).
    */
   function resolveEntry(nameOrUrl) {
     var file, extension, host;
@@ -60,54 +36,53 @@
     };
   }
 
-  /** Fetch (or reuse a cached copy of) an entry's source text, keyed by URL. */
-  async function fetchLibrarySource(entry) {
-    const db = await openLibraryDb();
-    const cached = await libraryDbGet(db, entry.url);
-    if (cached) return cached.source;
-    const res = await fetch(entry.url);
-    if (!res.ok) throw new Error(`fetching "${entry.url}" failed: HTTP ${res.status}`);
-    const source = await res.text();
-    await libraryDbPut(db, entry.url, { url: entry.url, source, fetched_at: Date.now() });
-    return source;
+  /**
+   * Load one library: importScripts() and import() are allowed by the
+   * script-src of the Content-Security-Policy, which only lists some CDNs.
+   */
+  async function loadLibrary(entry) {
+    try {
+      if (entry.kind === 'esm') {
+        return await import(/* webpackIgnore: true */ entry.url);
+      }
+      importScripts(entry.url);
+    } catch (err) {
+      throw new Error(`loading "${entry.url}" failed (${err.message}) - libraries can only be loaded `
+        + `from ${LIBRARY_HOST_HINT}`);
+    }
+    return undefined;
   }
 
   /**
    * Load libraries by https:// URL, attaching each one onto this worker's
-   * global scope (`self`) - classic/UMD bundles via indirect `eval`
+   * global scope (`self`) - classic/UMD bundles via importScripts()
    * (auto-detecting the global they attached), ES modules (`.mjs`) via a
-   * blob-URL dynamic `import()` - and return a {url: value} map for code
-   * that prefers `lib["<url>"]` over the auto-detected bare global.
+   * dynamic `import()` - and return a {url: value} map for code that
+   * prefers `lib["<url>"]` over the auto-detected bare global.
    */
   async function loadLibraries(names) {
     const lib = {};
     for (const name of names || []) {
       const entry = resolveEntry(name);
-      const source = await fetchLibrarySource(entry);
 
       if (entry.kind === 'esm') {
-        const blobUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-        try {
-          const mod = await import(/* webpackIgnore: true */ blobUrl);
-          lib[name] = mod.default && Object.keys(mod).length === 1 ? mod.default : mod;
-        } finally {
-          URL.revokeObjectURL(blobUrl);
-        }
+        const mod = await loadLibrary(entry);
+        lib[name] = mod.default && Object.keys(mod).length === 1 ? mod.default : mod;
         continue;
       }
 
       if (entry.global) {
         if (self[entry.global] === undefined) {
-          (0, eval)(source); // indirect eval: runs as global-scope code, attaches onto self
+          await loadLibrary(entry);
         }
         lib[name] = self[entry.global];
         continue;
       }
 
-      // Unknown global (external URL): eval and see what appeared, rather
+      // Unknown global (external URL): load it and see what appeared, rather
       // than trusting a hard-coded export name.
       const before = Object.keys(self);
-      (0, eval)(source);
+      await loadLibrary(entry);
       const appeared = Object.keys(self).filter((key) => before.indexOf(key) === -1 && self[key] !== undefined);
       if (!appeared.length) {
         throw new Error(`"${name}" attached no detectable global after loading - it may not be a UMD/IIFE `

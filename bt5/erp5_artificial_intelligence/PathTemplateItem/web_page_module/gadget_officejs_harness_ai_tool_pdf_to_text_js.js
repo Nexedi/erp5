@@ -44,6 +44,7 @@
   }
 
   rJS(window)
+    .declareAcquiredMethod("runSandboxJob", "runSandboxJob")
     .declareAcquiredMethod("getCommentPostList", "getCommentPostList")
     .declareMethod('render', function (options) {
       this.jio_key = options.jio_key;
@@ -90,11 +91,11 @@
           }
           post = candidate_list[candidate_list.length - 1];
           parsed = parseDataUri(post.attachment_link);
-          return new RSVP.Queue(window.ChatToolCommon.runSandboxJob("js", {
+          return gadget.runSandboxJob("js", {
             code: PDF_EXTRACT_SANDBOX_CODE,
             args: { base64: parsed.base64 },
             libraries: [PDFJS_SCRIPT_URL]
-          }, args.timeout_ms || 30000))
+          }, args.timeout_ms || 30000)
             .push(function (result) {
               var pdf = result.result,
                 locate,

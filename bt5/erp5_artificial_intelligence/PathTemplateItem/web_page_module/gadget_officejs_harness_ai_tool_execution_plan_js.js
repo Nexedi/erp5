@@ -42,6 +42,18 @@
     .declareMethod('render', function () {
       return;
     })
+    // The plan set or updated since the last clean, stored with the answer
+    // of the processing, or null.
+    .declareMethod('getExecutionPlan', function () {
+      return this.is_updated ? this.execution_plan : null;
+    })
+    .declareMethod('clean', function () {
+      this.is_updated = false;
+    })
+    // The plan stored with the history, kept when the page is left.
+    .declareMethod('setExecutionPlan', function (execution_plan) {
+      this.execution_plan = execution_plan;
+    })
     .declareMethod('execute', function (args) {
       var gadget = this, step;
       function renderPlanText(plan) {
@@ -60,6 +72,7 @@
             return { title: step_spec.title, status: "pending", note: "" };
           })
         };
+        gadget.is_updated = true;
         return { content: renderPlanText(gadget.execution_plan), execution_plan: gadget.execution_plan };
       }
       if (args.command === "update_step") {
@@ -77,6 +90,7 @@
         }
         step.status = args.status;
         step.note = args.note || "";
+        gadget.is_updated = true;
         return { content: renderPlanText(gadget.execution_plan), execution_plan: gadget.execution_plan };
       }
       return "ERROR: unknown command \"" + args.command + "\" - must be \"set\" or \"update_step\".";

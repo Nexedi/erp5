@@ -1,4 +1,4 @@
-/*global window, rJS */
+/*global window, rJS, jIO */
 /*jslint nomen: true, indent: 2, maxerr: 3 */
 (function (window, rJS) {
   "use strict";
@@ -36,20 +36,13 @@
             int_index: 0,
             response: false,
             author_title: "",
+            attachment_name: (file && file.url) ? file.file_name : "",
             date: date
           });
         })
         .push(function (task_line_id) {
           if (file && file.url) {
-            return gadget.jio_post({
-              portal_type: 'Document',
-              parent_relative_url: 'document_module',
-              title: file.file_name,
-              url: file.url,
-              file_name: file.file_name,
-              follow_up_relative_url: task_line_id,
-              date: date
-            });
+            return gadget.jio_putAttachment(task_line_id, "file", jIO.util.dataURItoBlob(file.url));
           }
         })
         .push(function () {

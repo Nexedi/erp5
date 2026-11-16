@@ -4,15 +4,16 @@
   "use strict";
 
   rJS(window)
+    .declareAcquiredMethod("runSandboxJob", "runSandboxJob")
     .declareMethod('getDefinition', function () {
       return {
         name: "run_javascript",
         description: "Run JavaScript in an isolated sandbox (a web worker: no DOM, no access to the " +
-          "page, no cookies) and return its result, with its console output. Use it for a " +
-          "computation or to reshape data, not for what another tool does. The code can " +
-          "not see the other tools or their results: to process a result, write the data " +
-          "the code needs into it. To get data from the web, use http_request, not fetch() " +
-          "in the code.",
+          "page, its storage or cookies, and no network) and return its result, with its " +
+          "console output. Use it for a computation or to reshape data, not for what another " +
+          "tool does. The code can not see the other tools or their results: to process a " +
+          "result, write the data the code needs into it. To get data from the web, use " +
+          "http_request: fetch() fails in the code.",
         parameters: {
           type: "object",
           properties: {
@@ -24,7 +25,8 @@
               type: "array",
               items: { type: "string" },
               description: "https:// URLs of scripts to load before the code runs (UMD/IIFE script or .mjs " +
-                "ES module). Each one is in lib[url], and under its usual global name. To learn " +
+                "ES module), from cdnjs.cloudflare.com, cdn.jsdelivr.net or unpkg.com only. Each " +
+                "one is in lib[url], and under its usual global name. To learn " +
                 "the API of a library, return Object.keys(lib[url]) first, instead of guessing."
             },
             timeout_ms: { type: "integer", description: "Deadline in ms (default 10000, max 120000)." }
@@ -37,7 +39,7 @@
       return;
     })
     .declareMethod('execute', function (args) {
-      return new RSVP.Queue(window.ChatToolCommon.runSandboxJob("js", { code: args.code, libraries: args.libraries }, args.timeout_ms))
+      return this.runSandboxJob("js", { code: args.code, libraries: args.libraries }, args.timeout_ms)
         .push(function (result) {
           var parts = [];
           if (result.logs && result.logs.length) {

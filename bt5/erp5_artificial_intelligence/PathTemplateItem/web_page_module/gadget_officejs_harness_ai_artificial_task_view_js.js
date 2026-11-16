@@ -1,4 +1,4 @@
-/*global window, rJS, RSVP, SimpleQuery, ComplexQuery, AbortController, TextDecoder */
+/*global window, rJS, RSVP, SimpleQuery, ComplexQuery, AbortController, TextDecoder, jIO, Blob */
 /*jslint nomen: true, indent: 2, maxerr: 3 */
 (function (window, rJS, RSVP, SimpleQuery, ComplexQuery) {
   "use strict";
@@ -195,6 +195,8 @@
     .declareAcquiredMethod("getSettingList", "getSettingList")
     .declareAcquiredMethod("setSettingList", "setSettingList")
     .declareAcquiredMethod("jio_allDocs", "jio_allDocs")
+    .declareAcquiredMethod("jio_getAttachment", "jio_getAttachment")
+    .declareAcquiredMethod("jio_putAttachment", "jio_putAttachment")
     .declareAcquiredMethod("jio_post", "jio_post")
     .declareAcquiredMethod("jio_put", "jio_put")
     .declareAcquiredMethod("jio_remove", "jio_remove")
@@ -206,15 +208,17 @@
       var gadget = this,
         document_id = argument_list[0];
       // The local storage (indexeddb) can not run a query: jIO reads all its
-      // documents for each allDocs. So the lines, their attachments and their
-      // execution plans are read with one allDocs, and joined here.
+      // documents for each allDocs. So the lines and their execution plans
+      // are read with one allDocs, and joined here. The large data of a line
+      // (its uploaded file, the trace of an answer) are jIO attachments of the
+      // line, which allDocs does not read: they are read for the lines of this
+      // task only.
       return gadget.jio_allDocs({
         query: new ComplexQuery({
           operator: "OR",
           type: "complex",
           query_list: [
             "Artificial Task Line",
-            "Document",
             "Artificial Task Execution Plan",
             "Artificial Task Execution Plan Line"
           ].map(function (portal_type) {
@@ -222,13 +226,12 @@
           })
         }),
         select_list: ["portal_type", "parent_relative_url", "follow_up_relative_url", "text_content",
-          "int_index", "response", "tool_message_list", "author_title", "date", "url", "file_name"]
+          "int_index", "response", "author_title", "date", "attachment_name"]
       })
         .push(function (result) {
           var row_list = result.data.rows || [],
             task_line_row_list = [],
             is_task_line_id = {},
-            attachment_by_task_line_id = {},
             plan_id_by_task_line_id = {},
             step_row_list_by_plan_id = {},
             plan_json_by_task_line_id = {};
@@ -251,12 +254,7 @@
             if (!is_task_line_id.hasOwnProperty(task_line_id)) {
               return;
             }
-            if (row.value.portal_type === "Document") {
-              attachment_by_task_line_id[task_line_id] = {
-                link: row.value.url,
-                name: row.value.file_name || row.id
-              };
-            } else if (row.value.portal_type === "Artificial Task Execution Plan") {
+            if (row.value.portal_type === "Artificial Task Execution Plan") {
               plan_id_by_task_line_id[task_line_id] = row.id;
               step_row_list_by_plan_id[row.id] = [];
             }
@@ -288,20 +286,38 @@
               plan_json_by_task_line_id[task_line_id] = JSON.stringify({ goal: goal, step_list: step_list });
             }
           });
-          return task_line_row_list.map(function (row) {
-            var attachment = attachment_by_task_line_id[row.id];
-            return {
-              int_index: row.value.int_index || 0,
-              date: row.value.date || new Date().toISOString(),
-              text: row.value.text_content,
-              tool_message_list: row.value.tool_message_list || "[]",
-              response: row.value.response || false,
-              author_title: row.value.author_title || "",
-              execution_plan: plan_json_by_task_line_id[row.id] || "",
-              attachment_link: attachment ? attachment.link : null,
-              attachment_name: attachment ? attachment.name : null
-            };
-          });
+          return new RSVP.Queue(RSVP.all(task_line_row_list.map(function (row) {
+            return RSVP.all([
+              row.value.response ? gadget.getTaskLineAttachment(row.id, "trace", "text") : null,
+              row.value.attachment_name ? gadget.getTaskLineAttachment(row.id, "file", "data_url") : null
+            ]);
+          })))
+            .push(function (attachment_list) {
+              return task_line_row_list.map(function (row, index) {
+                return {
+                  int_index: row.value.int_index || 0,
+                  date: row.value.date || new Date().toISOString(),
+                  text: row.value.text_content,
+                  tool_message_list: attachment_list[index][0] || "[]",
+                  response: row.value.response || false,
+                  author_title: row.value.author_title || "",
+                  execution_plan: plan_json_by_task_line_id[row.id] || "",
+                  attachment_link: attachment_list[index][1],
+                  attachment_name: row.value.attachment_name || null
+                };
+              });
+            });
+        });
+    })
+    // An attachment of a task line ("trace", "file") in the given format, or
+    // null if the line has none.
+    .declareMethod('getTaskLineAttachment', function (task_line_id, name, format) {
+      return this.jio_getAttachment(task_line_id, name, {format: format})
+        .push(undefined, function (error) {
+          if (error && error.status_code === 404) {
+            return null;
+          }
+          throw error;
         });
     })
     // The row of the Artificial Task Compaction of the task, or null.
@@ -429,19 +445,12 @@
         int_index: int_index,
         response: false,
         author_title: "",
+        attachment_name: (file && file.url) ? file.file_name : "",
         date: new Date().toISOString()
       })
         .push(function (task_line_id) {
           if (file && file.url) {
-            return gadget.jio_post({
-              portal_type: 'Document',
-              parent_relative_url: 'document_module',
-              title: file.file_name,
-              url: file.url,
-              file_name: file.file_name,
-              follow_up_relative_url: task_line_id,
-              date: new Date().toISOString()
-            });
+            return gadget.jio_putAttachment(task_line_id, "file", jIO.util.dataURItoBlob(file.url));
           }
         })
         .push(function () {
@@ -567,7 +576,8 @@
       var gadget = this,
         document_id = argument_list[0],
         body = argument_list[1],
-        int_index = gadget.next_int_index || 0;
+        int_index = gadget.next_int_index || 0,
+        task_line_id;
       gadget.next_int_index = int_index + 1;
       return gadget.jio_post({
         portal_type: 'Artificial Task Line',
@@ -576,10 +586,14 @@
         int_index: int_index,
         response: true,
         author_title: "Assistant",
-        date: new Date().toISOString(),
-        tool_message_list: body.tool_message_list || "[]"
+        date: new Date().toISOString()
       })
-        .push(function (task_line_id) {
+        .push(function (id) {
+          task_line_id = id;
+          return gadget.jio_putAttachment(task_line_id, "trace",
+            new Blob([body.tool_message_list || "[]"], {type: "application/json"}));
+        })
+        .push(function () {
           var plan = body.execution_plan ? JSON.parse(body.execution_plan) : null;
           if (!plan || !plan.step_list || !plan.step_list.length) {
             return;

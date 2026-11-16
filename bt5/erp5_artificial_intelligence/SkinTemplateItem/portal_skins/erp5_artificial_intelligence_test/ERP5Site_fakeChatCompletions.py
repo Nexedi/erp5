@@ -121,6 +121,20 @@ def tool_call_chunk(name, arguments, finish_reason=None):
   return raw_tool_call_chunk(name, json.dumps(arguments), finish_reason)
 
 
+def parallel_tool_call_chunk(call_list):
+  # Several tool calls in one answer, from a list of (name, arguments), with
+  # the ids call_1, call_2...
+  tool_call_list = []
+  for index, (name, arguments) in enumerate(call_list):
+    tool_call_list.append({
+        'index': index,
+        'id': 'call_%d' % (index + 1),
+        'type': 'function',
+        'function': {'name': name, 'arguments': json.dumps(arguments)},
+    })
+  return {'choices': [{'delta': {'tool_calls': tool_call_list}}]}
+
+
 def first_tool_call(message):
   # (name, arguments text) of the first tool call of an assistant message.
   tool_call_list = message.get('tool_calls') or []
@@ -172,6 +186,11 @@ DEFINE_TOOL_LIST_REPEAT_ARGUMENTS = {'command': 'list', 'name': 'repeat_test'}
 REASONING_TEST_TEXT = 'REASONING-MARKER: fetch the fake endpoint first.'
 READ_OUTPUT_NEEDLE = 'READ-OUTPUT-NEEDLE'
 # Runs about 8 seconds, so the test can cancel the task while it runs.
+# The results are built by the code, so that they are not in the arguments
+# shown in the trace.
+PARALLEL_SLOW_CODE = ('var start = Date.now(); while (Date.now() - start < 8000) {} '
+                      'return "PARALLEL-" + "SLOW-DONE";')
+PARALLEL_FAST_CODE = 'return "PARALLEL-" + "FAST-DONE";'
 TOOL_HISTORY_SLOW_CODE = ('/* tool-history-slow */ var start = Date.now(); '
                           'while (Date.now() - start < 8000) {} return "slow done";')
 
@@ -291,6 +310,15 @@ def reply_to_tool_result():
 
 def reply_to_user_message():
   text = last_content_lower
+
+  # testOfficeJSHarnessAIParallelToolCall.zpt: a slow call then a fast one, in
+  # the same answer; the result of the fast one must be shown while the slow
+  # one still runs.
+  if 'please run the parallel tool calls test' in text:
+    return [parallel_tool_call_chunk([
+        ('run_javascript', {'code': PARALLEL_SLOW_CODE}),
+        ('run_javascript', {'code': PARALLEL_FAST_CODE}),
+    ])]
 
   # testOfficeJSHarnessAIToolCallHistory.zpt: a tool call that returns, then
   # a slow one cancelled while it runs, then a check of the history sent.
@@ -426,6 +454,20 @@ def reply_to_user_message():
                 '"b".repeat(30000) + " READ-OUTPUT-END";' % READ_OUTPUT_NEEDLE})]
   if 'run_javascript tool test' in text:
     return [tool_call_chunk('run_javascript', {'code': 'return "javascript-tool-test-ok";'})]
+  # testOfficeJSHarnessAISandboxIsolation.zpt: the code run by run_javascript
+  # can neither use the network (here the same-origin fake endpoint) nor open
+  # the IndexedDB of the application. The result is echoed as the answer.
+  if 'sandbox isolation test' in text:
+    return [tool_call_chunk('run_javascript', {'code': (
+        'var result = [];'
+        'try { await fetch(%s); result.push("fetch: allowed"); }'
+        ' catch (e) { result.push("fetch: blocked"); }'
+        'try { await new Promise(function (resolve, reject) {'
+        ' var request = indexedDB.open("sandbox_isolation_test");'
+        ' request.onsuccess = resolve; request.onerror = function () { reject(request.error); }; });'
+        ' result.push("indexedDB: allowed"); }'
+        ' catch (e) { result.push("indexedDB: blocked"); }'
+        'return result.join(", ");') % json.dumps(ENDPOINT_URL)})]
   if 'run_wasm tool test' in text:
     return [tool_call_chunk('run_wasm', {
         'wat': '(module (func $add (export "add") (param i32 i32) (result i32) '
@@ -538,6 +580,15 @@ def reply_to_user_message():
         'command': 'set',
         'goal': 'Second goal: prove the old plan is not erased by a new one.',
         'step_list': [{'title': 'Second plan step'}],
+    })]
+  # The plan of a task stays after its answer: a later message (eg. the user
+  # confirming the plan) can update it without a new "set".
+  if 'update the previous plan step' in text:
+    return [tool_call_chunk('execution_plan', {
+        'command': 'update_step',
+        'index': 0,
+        'status': 'skipped',
+        'note': 'Updated by a later message.',
     })]
 
   # testOfficeJSHarnessAIDefineTool.zpt: any other message mentioning "define".

@@ -4,6 +4,7 @@
   "use strict";
 
   rJS(window)
+    .declareAcquiredMethod("runSandboxJob", "runSandboxJob")
     .declareAcquiredMethod("isToolNameTaken", "isToolNameTaken")
     .declareAcquiredMethod("persistAndRegisterDynamicTool", "persistAndRegisterDynamicTool")
     .declareAcquiredMethod("listDynamicToolSpecs", "listDynamicToolSpecs")
@@ -75,7 +76,7 @@
             return "ERROR: a tool named \"" + name + "\" already exists (built-in, MCP, or " +
               "previously defined) - pick another name, or remove it first.";
           }
-          return new RSVP.Queue(window.ChatToolCommon.runSandboxJob("compile_check", { code: args.code }))
+          return gadget.runSandboxJob("compile_check", { code: args.code })
             .push(function (result) {
               var spec;
               if (!result.ok) {
