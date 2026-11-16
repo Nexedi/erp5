@@ -180,6 +180,16 @@
                       <value> <string>string</string> </value>
                   </item>
                 </dictionary>
+                <dictionary>
+                  <item>
+                      <key> <string>id</string> </key>
+                      <value> <string>configuration_redirect_to_new_bug_line</string> </value>
+                  </item>
+                  <item>
+                      <key> <string>type</string> </key>
+                      <value> <string>int</string> </value>
+                  </item>
+                </dictionary>
               </tuple>
             </value>
         </item>
@@ -220,6 +230,10 @@
         <item>
             <key> <string>configuration_logout</string> </key>
             <value> <string>connection/WebSite_logout{?came_from}</string> </value>
+        </item>
+        <item>
+            <key> <string>configuration_redirect_to_new_bug_line</string> </key>
+            <value> <int>1</int> </value>
         </item>
         <item>
             <key> <string>container_layout</string> </key>
