@@ -381,6 +381,21 @@
     return null;
   }
 
+  // Shows the elements given by the tools (eg. the iframe of the visualisation tool)
+  // below the text of the answer.
+  function appendToolResultDom(message_element, element_list) {
+    var list_element = message_element.querySelector('.post-tool-result-list'),
+      i;
+    for (i = 0; i < element_list.length; i += 1) {
+      if (!list_element) {
+        list_element = domsugar("div", { "class": "post-tool-result-list" });
+        // After the text of the answer, its first child.
+        message_element.insertBefore(list_element, message_element.firstChild.nextSibling);
+      }
+      list_element.appendChild(element_list[i]);
+    }
+  }
+
   function appendPlanAndToolDom(post_dom, post) {
     var tool_message_list = JSON.parse(post.tool_message_list || "[]"),
       plan_dom = getExecutionPlanDom(post.execution_plan ? JSON.parse(post.execution_plan) : null),
@@ -512,6 +527,9 @@
     if (message.hasOwnProperty('execution_plan')) {
       refreshMessageExecutionPlan(message_element, message.execution_plan);
     }
+    if (message.tool_result_dom) {
+      appendToolResultDom(message_element, [message.tool_result_dom]);
+    }
     return Math.max(rendered_tool_message_count, tool_message_list.length);
   }
 
@@ -523,6 +541,7 @@
     .declareAcquiredMethod("notifyCancelRequested", "notifyCancelRequested")
     .declareAcquiredMethod("getCommentPostList", "getCommentPostList")
     .declareAcquiredMethod("postComment", "postComment")
+    .declareAcquiredMethod("getToolResultDomList", "getToolResultDomList")
 
     .declareMethod('render', function (options) {
       var gadget = this;
@@ -584,13 +603,23 @@
           })
           .push(
             function (post_list) {
-              return post_list.map(formatPost).map(function (post) {
-                return appendPlanAndToolDom(getPostDom(post), post);
-              });
-            })
-          .push(function (dom_list) {
-            domsugar(gadget.element.querySelector("#post_list"), dom_list);
-          });
+              var formatted_post_list = post_list.map(formatPost),
+                dom_list = formatted_post_list.map(function (post) {
+                  return appendPlanAndToolDom(getPostDom(post), post);
+                });
+              domsugar(gadget.element.querySelector("#post_list"), dom_list);
+              // With enable_tool_result_dom, the elements of the tools are
+              // given for the stored trace of each answer.
+              if (!gadget.options.enable_tool_result_dom) {
+                return;
+              }
+              return RSVP.all(formatted_post_list.map(function (post, index) {
+                return gadget.getToolResultDomList(JSON.parse(post.tool_message_list || "[]"))
+                  .push(function (element_list) {
+                    appendToolResultDom(dom_list[index], element_list);
+                  });
+              }));
+            });
       }
       return queue;
     })
@@ -622,7 +651,14 @@
         });
     })
     .declareMethod('appendPost', function (post) {
-      this.element.querySelector("#post_list").appendChild(appendPlanAndToolDom(getPostDom(formatPost(post)), post));
+      var post_dom = appendPlanAndToolDom(getPostDom(formatPost(post)), post);
+      this.element.querySelector("#post_list").appendChild(post_dom);
+      if (this.options.enable_tool_result_dom) {
+        return this.getToolResultDomList(JSON.parse(post.tool_message_list || "[]"))
+          .push(function (element_list) {
+            appendToolResultDom(post_dom, element_list);
+          });
+      }
     })
     // Starts the answer, at the end of the page, and the processing.
     .declareMethod('startProcessing', function () {

@@ -12,7 +12,8 @@
       "tool_execution_plan",
       "tool_define_tool",
       "tool_spawn_subagent",
-      "tool_read_tool_output"
+      "tool_read_tool_output",
+      "tool_visualisation"
     ],
     // Result of the tool calls of a response cut by the max output tokens:
     // their arguments may be incomplete (a cut string can still parse), so
@@ -34,6 +35,13 @@
     // message_list keeps that tool removed for the rest of the task.
     TOOL_DISABLED_NOTICE = "This tool is now disabled for the rest of this task.",
     TOOL_CALL_REPEAT_STOP_LIMIT = 5,
+    // In the history sent to the model, a string argument of a tool call of
+    // an earlier answer longer than HISTORY_ARGUMENT_MAX_CHARS (eg. the HTML
+    // of visualisation, the code of run_javascript) is cut to its first
+    // HISTORY_ARGUMENT_SHOWN_CHARS: the model reads the rest with
+    // read_tool_output.
+    HISTORY_ARGUMENT_MAX_CHARS = 1000,
+    HISTORY_ARGUMENT_SHOWN_CHARS = 500,
     TOOL_CALL_REPEAT_SYSTEM_PROMPT = "Do not repeat a tool call with the same name and arguments: it " +
       "gives the same result. Change the arguments, use another tool, or report the problem.";
 
@@ -246,6 +254,22 @@
     return runClientToolCall(tool_call, tool_list);
   }
 
+  // The element to show in the answer for a tool call with its result
+  // content, from the getResultDom method of its tool if it has one (eg.
+  // visualisation), or null.
+  function getToolResultDom(tool_call, content, tool_list) {
+    var tool = findClientTool(tool_call["function"].name, tool_list),
+      args;
+    if (!tool || !tool.gadget || typeof tool.gadget.getResultDom !== "function") {
+      return null;
+    }
+    args = parseToolCallArguments(tool_call["function"].arguments);
+    if (args === null) {
+      return null;
+    }
+    return tool.gadget.getResultDom(args, content);
+  }
+
   function getNotRunToolResultList(tool_call_list, content) {
     return tool_call_list.map(function (tool_call) {
       return {
@@ -427,6 +451,51 @@
           return tool_gadget.getExecutionPlan();
         });
     })
+    // The messages of the history with the long string arguments of their
+    // tool calls cut (see HISTORY_ARGUMENT_MAX_CHARS), their full value being
+    // kept by read_tool_output. The stored trace is not changed.
+    .declareMethod('limitHistoryArgument', function (message_list) {
+      var gadget = this,
+        argument_list = [],
+        limited_message_list;
+      limited_message_list = message_list.map(function (message) {
+        if (message.role !== "assistant" || !message.tool_calls) {
+          return message;
+        }
+        return Object.assign({}, message, {tool_calls: message.tool_calls.map(function (tool_call) {
+          var args = parseToolCallArguments(tool_call["function"].arguments),
+            is_cut = false;
+          if (args === null) {
+            return tool_call;
+          }
+          Object.keys(args).forEach(function (key) {
+            var value = args[key],
+              output_id;
+            if (typeof value === "string" && value.length > HISTORY_ARGUMENT_MAX_CHARS) {
+              output_id = "argument_" + (argument_list.length + 1);
+              argument_list.push({output_id: output_id, text: value});
+              args[key] = value.slice(0, HISTORY_ARGUMENT_SHOWN_CHARS) + "\n[... cut: " + value.length +
+                " chars in all. The full value is kept as output_id \"" + output_id + "\": call " +
+                "read_tool_output to read or search it.]";
+              is_cut = true;
+            }
+          });
+          if (!is_cut) {
+            return tool_call;
+          }
+          return Object.assign({}, tool_call, {
+            "function": Object.assign({}, tool_call["function"], {arguments: JSON.stringify(args)})
+          });
+        })});
+      });
+      return gadget.getDeclaredGadget("tool_read_tool_output")
+        .push(function (read_tool_output) {
+          return read_tool_output.keepHistoryArgumentList(argument_list);
+        })
+        .push(function () {
+          return limited_message_list;
+        });
+    })
     .declareMethod('getToolPromptList', function () {
       return [
         { role: "system", content: TOOL_CALL_REPEAT_SYSTEM_PROMPT }
@@ -484,7 +553,11 @@
                 .push(function (content) {
                   result_list[i].content = content;
                   if (option_dict.notify_tool_result) {
-                    return gadget.notifyToolResult(result_list[i]);
+                    return new RSVP.Queue(getToolResultDom(tool_call, content, tool_list))
+                      .push(function (result_dom) {
+                        result_list[i].result_dom = result_dom;
+                        return gadget.notifyToolResult(result_list[i]);
+                      });
                   }
                 });
             }));
@@ -506,7 +579,11 @@
               .push(function (content) {
                 result_list[i].content = content;
                 if (option_dict.notify_tool_result) {
-                  return gadget.notifyToolResult(result_list[i]);
+                  return new RSVP.Queue(getToolResultDom(tool_call, content, tool_list))
+                    .push(function (result_dom) {
+                      result_list[i].result_dom = result_dom;
+                      return gadget.notifyToolResult(result_list[i]);
+                    });
                 }
               });
           });
@@ -524,6 +601,33 @@
             }),
             result_list: result_list
           };
+        });
+    })
+    // The elements to show in a stored answer, from its trace: for each tool
+    // call with a result, in the order of the results.
+    .declareMethod('getToolResultDomList', function (tool_message_list) {
+      var tool_list = this.tool_list,
+        tool_call_dict = {},
+        promise_list = [],
+        i,
+        j;
+      for (i = 0; i < tool_message_list.length; i += 1) {
+        if (tool_message_list[i].role === "assistant" && tool_message_list[i].tool_calls) {
+          for (j = 0; j < tool_message_list[i].tool_calls.length; j += 1) {
+            tool_call_dict[tool_message_list[i].tool_calls[j].id] = tool_message_list[i].tool_calls[j];
+          }
+        }
+      }
+      for (i = 0; i < tool_message_list.length; i += 1) {
+        if (tool_message_list[i].role === "tool" &&
+            tool_call_dict.hasOwnProperty(tool_message_list[i].tool_call_id)) {
+          promise_list.push(getToolResultDom(tool_call_dict[tool_message_list[i].tool_call_id],
+            tool_message_list[i].content, tool_list));
+        }
+      }
+      return new RSVP.Queue(RSVP.all(promise_list))
+        .push(function (element_list) {
+          return element_list.filter(Boolean);
         });
     })
     .allowPublicAcquisition('runToolCallList', function (argument_list) {

@@ -1,0 +1,208 @@
+<html xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>Test OfficeJS Harness AI - visualisation Tool</title>
+</head>
+<body>
+<table cellpadding="1" cellspacing="1" border="1">
+<thead>
+<tr><td rowspan="1" colspan="3">Test OfficeJS Harness AI - visualisation Tool</td></tr>
+</thead><tbody>
+<tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/init" />
+<tr>
+  <td>open</td>
+  <td>${base_url}/web_site_module/officejs_harness_ai/</td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/setup_fake_llm_and_new_task" />
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the visualisation tool test');return cm.getValue();})()</td>
+  <td>Please run the visualisation tool test</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<!-- The model is told that its HTML was displayed. -->
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Tool result: Displayed "Visualisation test circle" to the user</td>
+  <td></td>
+</tr>
+<!-- The HTML is shown in the answer, in an iframe of the html_viewer Web
+     Section, whose Content-Security-Policy disables the scripts. -->
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//li[contains(@class,'post-answer')]//div[@class='post-visualisation']//div[@class='post-visualisation-title' and text()='Visualisation test circle']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//li[contains(@class,'post-answer')]//div[@class='post-visualisation']//iframe[@class='post-visualisation-frame' and contains(@src,'/html_viewer/gadget_officejs_harness_ai_visualisation_viewer.html')]</td>
+  <td></td>
+</tr>
+<!-- The iframe took the height of its content: 432px (765px if its script
+     ran). -->
+<tr>
+  <td>waitForEval</td>
+  <td>window.document.querySelector('.post-visualisation-frame').style.height</td>
+  <td>432px</td>
+</tr>
+<!-- Its meta refresh to another site did nothing: the page is still there,
+     and its image of the application (same origin) was refused by the
+     Content-Security-Policy of the html_viewer Web Section. -->
+<tr>
+  <td>pause</td>
+  <td>2000</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertEval</td>
+  <td>window.document.querySelector('.post-visualisation-frame').contentDocument.querySelector('circle') !== null</td>
+  <td>true</td>
+</tr>
+<tr>
+  <td>assertEval</td>
+  <td>window.document.querySelector('.post-visualisation-frame').contentDocument.querySelector('img').naturalWidth</td>
+  <td>0</td>
+</tr>
+<!-- After a reload, the HTML is shown again from the stored trace of the
+     answer. -->
+<tr>
+  <td>refresh</td>
+  <td></td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForRenderjsUi/macros/wait_for_app_loaded" />
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//li[contains(@class,'post-answer')]//div[@class='post-visualisation']//div[@class='post-visualisation-title' and text()='Visualisation test circle']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForEval</td>
+  <td>window.document.querySelector('.post-visualisation-frame').style.height</td>
+  <td>432px</td>
+</tr>
+<tr>
+  <td>verifyElementNotPresent</td>
+  <td>//div[@class='post-visualisation'][2]</td>
+  <td></td>
+</tr>
+<!-- In the history sent with the next question, the HTML is cut, and the
+     model reads it with read_tool_output. -->
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the visualisation history test');return cm.getValue();})()</td>
+  <td>Please run the visualisation history test</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>xpath=(//li[contains(@class,'post-answer')])[last()]//div[@class='post-markdown'][contains(., 'read_tool_output found:') and contains(., 'circle cx')]</td>
+  <td></td>
+</tr>
+<!-- A chart, from an ECharts option: rendered in an iframe of the
+     chart_viewer Web Section, whose Content-Security-Policy gives an isolated
+     origin where only the scripts of the site run, with the height asked. -->
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the visualisation chart test');return cm.getValue();})()</td>
+  <td>Please run the visualisation chart test</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Tool result: Displayed "Visualisation test chart" to the user (a chart</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//li[contains(@class,'post-answer')]//div[@class='post-visualisation']//iframe[@class='post-visualisation-frame' and @title='Visualisation test chart' and contains(@src,'/chart_viewer/gadget_officejs_harness_ai_visualisation_viewer.html')]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertEval</td>
+  <td>window.document.querySelector('.post-visualisation-frame[title="Visualisation test chart"]').style.height</td>
+  <td>300px</td>
+</tr>
+<tr>
+  <td>assertEval</td>
+  <td>window.document.querySelector('.post-visualisation-frame[title="Visualisation test chart"]').contentDocument === null</td>
+  <td>true</td>
+</tr>
+</tbody></table>
+</body>
+</html>

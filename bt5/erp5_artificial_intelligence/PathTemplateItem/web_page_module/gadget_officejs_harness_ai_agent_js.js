@@ -14,7 +14,9 @@
     ENVIRONMENT_SYSTEM_PROMPT = "This agent runs inside a web browser tab, not on a server or a local " +
       "machine. There is no filesystem, no shell and no OS process: paths like \"/home/...\" and " +
       "commands like \"ls\" or \"pip install\" do not exist here. You can act only through the tools " +
-      "given in this conversation. The history of this conversation keeps the tool calls of your " +
+      "given in this conversation. The user reads your answer rendered as Markdown, where raw HTML is " +
+      "shown as text: to show the user rendered HTML or SVG (a drawing, a chart...), call the visualisation tool. " +
+      "The history of this conversation keeps the tool calls of your " +
       "earlier answers and their results. When it gets long, its oldest part is replaced by a summary.",
     TURN_LIMIT_PROMPT = "Turn limit reached: you can not call tools anymore. Give your final answer " +
       "now, with what you found so far, and say clearly what you could not find or verify.",
@@ -128,13 +130,19 @@
         })
         .push(function (gadget_chat_ui) {
           gadget.gadget_chat_ui = gadget_chat_ui;
-          return gadget_chat_ui.render(Object.assign({}, options, {enable_cancel: true, enable_queue: true}));
+          return gadget_chat_ui.render(Object.assign({}, options, {enable_cancel: true, enable_queue: true,
+                                                                   enable_tool_result_dom: true}));
         })
         .push(function () {
           if (options.chat_state === 'started') {
             return gadget.processTask(MAX_LOOP_COUNT);
           }
         });
+    })
+    // For the chat: what the tools show in a stored answer (eg. the iframe
+    // of visualisation), from its trace.
+    .allowPublicAcquisition('getToolResultDomList', function (argument_list) {
+      return this.tool_manager.getToolResultDomList(argument_list[0]);
     })
     .allowPublicAcquisition('getSkillByName', function (argument_list) {
       return this.skill_manager.getSkillByName(argument_list[0]);
@@ -151,7 +159,8 @@
     // Called by the tool manager as soon as each tool call is done.
     .allowPublicAcquisition('notifyToolResult', function (argument_list) {
       var gadget = this,
-        client_tool_result = argument_list[0];
+        client_tool_result = argument_list[0],
+        message;
       gadget.tool_message_list.push({
         role: "tool",
         tool_call_id: client_tool_result.tool_call_id,
@@ -160,11 +169,15 @@
         sub_message_list: client_tool_result.message_list,
         duration_ms: client_tool_result.duration_ms
       });
+      message = {tool_message_list: gadget.tool_message_list};
       if (client_tool_result.execution_plan !== undefined) {
-        return gadget.gadget_chat_ui.showMessage({tool_message_list: gadget.tool_message_list,
-                                                  execution_plan: client_tool_result.execution_plan});
+        message.execution_plan = client_tool_result.execution_plan;
       }
-      return gadget.gadget_chat_ui.showMessage({tool_message_list: gadget.tool_message_list});
+      // What the tool shows in the answer (eg. the iframe of the visualisation tool).
+      if (client_tool_result.result_dom) {
+        message.tool_result_dom = client_tool_result.result_dom;
+      }
+      return gadget.gadget_chat_ui.showMessage(message);
     })
     .declareMethod('cancelProcessing', function () {
       var gadget = this,
@@ -380,10 +393,15 @@
         .push(function (result_list) {
           var head_message_list = result_list[0],
             history = result_list[1];
-          return gadget.compactMessageList(head_message_list.concat(history.message_list), undefined, null,
-            history.cut_list.map(function (cut) {
-              return cut.index + head_message_list.length;
-            }))
+          // The long arguments of the earlier tool calls (eg. the HTML of
+          // visualisation) are cut, readable with read_tool_output.
+          return gadget.tool_manager.limitHistoryArgument(history.message_list)
+            .push(function (message_list) {
+              return gadget.compactMessageList(head_message_list.concat(message_list), undefined, null,
+                history.cut_list.map(function (cut) {
+                  return cut.index + head_message_list.length;
+                }));
+            })
             .push(function (compacted) {
               var loaded = { message_list: compacted.message_list, usage_totals: compacted.usage_totals };
               if (compacted.summary === undefined) {

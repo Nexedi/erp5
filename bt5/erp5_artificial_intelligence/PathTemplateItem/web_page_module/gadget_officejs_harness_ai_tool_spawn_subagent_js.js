@@ -6,7 +6,7 @@
   var SUBAGENT_MAX_LOOP_COUNT_CAP = 30,
     SUBAGENT_TURN_LIMIT_PROMPT = "Turn limit reached: you can not call tools anymore. Give your final " +
       "answer now, with what you found so far, in the form asked in the task.",
-    SUBAGENT_EXCLUDED_TOOL_NAME_LIST = ["spawn_subagent", "execution_plan"],
+    SUBAGENT_EXCLUDED_TOOL_NAME_LIST = ["spawn_subagent", "execution_plan", "visualisation"],
     // Appended to the task, so every report has the same shape for the
     // parent agent to check.
     SUBAGENT_REPORT_FORMAT_PROMPT = "When you are done, answer in this form:\n" +
@@ -30,7 +30,7 @@
       return {
         name: "spawn_subagent",
         description: "Delegate a self-contained sub-task to a new instance of this agent, which has " +
-          "the same tools except spawn_subagent and execution_plan. It does not see this " +
+          "the same tools except spawn_subagent, execution_plan and visualisation. It does not see this " +
           "conversation: the task must give everything it needs. Only its report comes " +
           "back: its findings, the sources it read, and what it could not verify; check " +
           "them before you rely on them. Use it only for independent research that would " +

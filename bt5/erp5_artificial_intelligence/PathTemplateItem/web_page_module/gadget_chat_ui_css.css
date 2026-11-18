@@ -473,3 +473,9 @@ hr#post_item {
   background: #D64545;
   color: #fff;
 }
+
+/* What the tool calls of an answer show in it (eg. the HTML of
+   the visualisation tool), below its text. */
+.post-tool-result-list {
+  margin: 0.5em 0;
+}

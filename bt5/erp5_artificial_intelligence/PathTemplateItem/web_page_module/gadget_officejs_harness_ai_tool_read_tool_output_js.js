@@ -15,7 +15,9 @@
         name: "read_tool_output",
         description: "Read an earlier tool result that was cut because it was too large: it says " +
           "\"[Output too large: ...]\" and gives an output_id. The full results are kept " +
-          "only until this page is closed or reloaded, and the oldest are dropped. One " +
+          "only until this page is closed or reloaded, and the oldest are dropped. Also " +
+          "read a long argument of a tool call of an earlier answer, cut in the history: " +
+          "it says \"[... cut: ...]\" and gives an output_id. One " +
           "call returns at most " + window.ChatToolCommon.TEXT_WINDOW_CHARS +
           " chars: search with `pattern`, then read around the matches with min_chars, " +
           "instead of reading it all.",
@@ -42,6 +44,16 @@
       this.output_id_list = [];
       this.output_count = 0;
     })
+    // Keeps the full value of a tool call argument cut in the history (see
+    // limitHistoryArgument of the tool manager): kept until the history is
+    // loaded again, which keeps them again.
+    .declareMethod('keepHistoryArgumentList', function (argument_list) {
+      var gadget = this;
+      gadget.argument_dict = {};
+      argument_list.forEach(function (argument) {
+        gadget.argument_dict[argument.output_id] = argument.text;
+      });
+    })
     // The content of a tool result as it is sent to the model: as is if it is
     // not longer than TOOL_OUTPUT_MAX_CHARS, otherwise its start and its end
     // with a notice, the full text being kept for execute.
@@ -67,6 +79,9 @@
     })
     .declareMethod('execute', function (args) {
       var text = this.text_dict[args.output_id];
+      if (typeof text !== "string" && this.argument_dict) {
+        text = this.argument_dict[args.output_id];
+      }
       if (typeof text !== "string") {
         return "ERROR: no output \"" + args.output_id + "\" is kept. Only the outputs cut in " +
           "this page are kept, the oldest are dropped: run the tool again if you need it.";

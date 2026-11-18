@@ -430,6 +430,56 @@ def reply_to_user_message():
   if 'load_skill tool test' in text:
     return [tool_call_chunk('load_skill', {'name': 'create_html_report'})]
 
+  # testOfficeJSHarnessAIVisualisationTool.zpt: an SVG and a block, 432px
+  # high, which the iframe takes, with a script which would set the height of
+  # the body to 765px, and a meta refresh to another site: none of them must
+  # run. And an image of the application, which must not load.
+  # testOfficeJSHarnessAIVisualisationTool.zpt: in the history, the HTML of the
+  # visualisation call of the earlier answer must be cut, with an output_id to
+  # read it with read_tool_output.
+  if 'visualisation history test' in text:
+    for message in message_list:
+      if first_tool_call(message)[0] == 'visualisation':
+        html = json.loads(first_tool_call(message)[1]).get('html') or ''
+        output_id_match = re.search(r'output_id "(argument_[0-9]+)"', html)
+        if output_id_match and 'padding ' * 150 not in html:
+          return [tool_call_chunk('read_tool_output', {
+              'output_id': output_id_match.group(1),
+              'pattern': 'circle cx',
+          })]
+    return [text_chunk('visualisation history test failed: the html was not cut.')]
+
+  # testOfficeJSHarnessAIVisualisationTool.zpt: a chart, from an ECharts
+  # option, 300px high.
+  if 'visualisation chart test' in text:
+    return [tool_call_chunk('visualisation', {
+        'title': 'Visualisation test chart',
+        'height': 300,
+        'chart': {
+            'tooltip': {'trigger': 'axis'},
+            'xAxis': {'type': 'category', 'data': ['Mon', 'Tue', 'Wed']},
+            'yAxis': {'type': 'value'},
+            'series': [{'name': 'Sales', 'type': 'bar', 'data': [120, 200, 150]}],
+        },
+    })]
+
+  if 'visualisation tool test' in text:
+    return [tool_call_chunk('visualisation', {
+        'title': 'Visualisation test circle',
+        'html': '<!DOCTYPE html><html><head>'
+                '<style>body { margin: 0; } svg { display: block; }</style>'
+                '<meta http-equiv="refresh" content="0;url=https://example.com/?by=meta_refresh">'
+                '</head><body>'
+                '<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">'
+                '<circle cx="100" cy="100" r="80" fill="#4a90d9"/></svg>'
+                '<div style="height: 232px;"></div>'
+                '<img src="gadget_wendelin_panel.png" style="display: block; width: 0; height: 0;">'
+                # Longer than HISTORY_ARGUMENT_MAX_CHARS of the tool manager,
+                # for the "visualisation history test" below.
+                '<!-- ' + 'padding ' * 150 + '-->'
+                '<script>document.body.style.height = "765px";</script></body></html>',
+    })]
+
   # testOfficeJSHarnessAIMcpServer.zpt: list the tools of ERP5Site_fakeMcpServer
   # sent to the model, then call them (found by their description).
   if 'mcp tool list test' in text:
