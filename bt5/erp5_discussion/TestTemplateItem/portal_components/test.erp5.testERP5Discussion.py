@@ -510,7 +510,8 @@ class TestERP5Discussion(DocumentUploadTestCase):
       field.getId() for field in stock_form.get_fields_in_group('center')])
     self.assertEqual(
       ['your_title', 'your_text_content', 'your_file', 'your_captcha', 'your_warning'],
-      [field.getId() for field in web_form.get_fields_in_group('left reply-dialog')])
+      [field.getId() for field in web_form.get_fields_in_group('left reply-dialog',
+                                                               include_disabled=True)])
     self.assertEqual((stock_form.title, stock_form.action, stock_form.enctype),
                      (web_form.title, web_form.action, web_form.enctype))
     for field in web_form.get_fields():
