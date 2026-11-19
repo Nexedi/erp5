@@ -121,9 +121,13 @@ hr#post_item {
 }
 
 #post_list li.post-answer .post-answer-reasoning-content {
+  display: flex;
+  flex-direction: column-reverse;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 0.9em;
+  max-height: 20em;
+  overflow-y: auto;
 }
 
 /* The error that stopped a task, under the answer text. */

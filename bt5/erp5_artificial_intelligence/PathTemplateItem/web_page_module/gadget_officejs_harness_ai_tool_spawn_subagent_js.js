@@ -29,6 +29,7 @@
     .declareMethod('getDefinition', function () {
       return {
         name: "spawn_subagent",
+        untrusted_output: true,
         description: "Delegate a self-contained sub-task to a new instance of this agent, which has " +
           "the same tools except spawn_subagent, execution_plan and visualisation. It does not see this " +
           "conversation: the task must give everything it needs. Only its report comes " +
@@ -133,7 +134,8 @@
             .push(function () {
               return gadget.runToolCallList(pending_tool_round.tool_calls, message_list, {
                 finish_reason: pending_tool_round.finish_reason,
-                excluded_tool_name_list: SUBAGENT_EXCLUDED_TOOL_NAME_LIST
+                excluded_tool_name_list: SUBAGENT_EXCLUDED_TOOL_NAME_LIST,
+                ask_tool_confirmation: true
               });
             })
             .push(function (tool_round) {

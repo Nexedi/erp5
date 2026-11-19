@@ -585,7 +585,7 @@
         text_content: body.content,
         int_index: int_index,
         response: true,
-        author_title: "Assistant",
+        author_title: gadget.llm_settings.model || "Assistant",
         date: new Date().toISOString()
       })
         .push(function (id) {
@@ -635,7 +635,7 @@
       gadget.options = options;
       return gadget.getSettingList(
         ["hateoas_url", "baseUrl", "apiKey", "model", "proxy_server_url", "endpoint", "mcp_server_list", "mcp_oauth_token_map",
-          "thinking"]
+          "thinking", "ask_tool_confirmation"]
       )
         .push(function (setting_list) {
           gadget.hateoas_url = setting_list[0];
@@ -648,6 +648,7 @@
             endpoint: setting_list[5] || 'chat/completions',
             thinking: Boolean(setting_list[8])
           };
+          gadget.ask_tool_confirmation = Boolean(setting_list[9]);
           gadget.model_context_window = undefined;
           gadget.mcp_server_list = window.ChatMCP.parseServerListText(setting_list[6] || '').value || [];
           gadget.mcp_server_list.forEach(function (server_config) {
@@ -694,6 +695,8 @@
             'jio_key': gadget.state.jio_key,
             'mcp_server_list': gadget.mcp_server_list,
             'proxy_server_url': gadget.llm_settings.proxy_server_url,
+            'ask_tool_confirmation': gadget.ask_tool_confirmation,
+            'author_title': gadget.llm_settings.model,
             'disable_comment_poll': true,
             'editor_options': {
               editor: 'gadget_editor.html',

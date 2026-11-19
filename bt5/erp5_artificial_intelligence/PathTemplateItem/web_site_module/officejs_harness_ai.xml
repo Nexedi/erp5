@@ -722,7 +722,7 @@
                   </item>
                   <item>
                       <key> <string>serial</string> </key>
-                      <value> <string>1037.7856.36560.41966</string> </value>
+                      <value> <string>1037.13741.15416.52326</string> </value>
                   </item>
                   <item>
                       <key> <string>state</string> </key>
@@ -738,7 +738,7 @@
                           <tuple/>
                           <state>
                             <tuple>
-                              <float>1795097283.439528</float>
+                              <float>1795510600.996745</float>
                               <string>UTC</string>
                             </tuple>
                           </state>

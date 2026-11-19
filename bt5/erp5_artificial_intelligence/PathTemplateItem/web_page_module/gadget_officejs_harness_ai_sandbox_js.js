@@ -12,6 +12,8 @@
   "use strict";
 
   var WORKER_URL = URL.createObjectURL(new Blob([
+      // Loaded by the "chart_check" job only, when it is needed.
+      "self.ECHARTS_URL = " + JSON.stringify(new URL("echarts6.min.js", window.location.href).href) + ";\n" +
       "importScripts(" + [
         "watr.js",
         "gadget_officejs_harness_ai_sandbox_worker.js"

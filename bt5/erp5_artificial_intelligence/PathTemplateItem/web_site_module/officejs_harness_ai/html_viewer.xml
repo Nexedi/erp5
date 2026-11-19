@@ -192,7 +192,7 @@
         </item>
         <item>
             <key> <string>configuration_content_security_policy</string> </key>
-            <value> <string>sandbox allow-same-origin; default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; media-src data:; form-action \'none\'; frame-src \'none\'; base-uri \'none\'</string> </value>
+            <value> <string>sandbox allow-same-origin; default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; media-src data:; form-action \'none\'; base-uri \'none\'</string> </value>
         </item>
         <item>
             <key> <string>configuration_x_frame_options</string> </key>

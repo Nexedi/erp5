@@ -37,6 +37,7 @@
     .declareMethod('getDefinition', function () {
       return {
         name: "http_request",
+        untrusted_output: true,
         description: "Fetch a public URL: a web page or a JSON API. HTML is converted to " +
           "readable text, with each link written as \"text (absolute URL)\". The JavaScript of " +
           "the page does not run, so pages built by JavaScript (many search engines and web " +
@@ -71,6 +72,38 @@
           },
           required: ["url"]
         }
+      };
+    })
+    .declareMethod('getConfirmation', function (args) {
+      var method = String(args.method || "GET").toUpperCase(),
+        has_headers = Boolean(args.headers) && JSON.stringify(args.headers) !== "{}",
+        body = args.body ? String(args.body) : "",
+        is_read = (method === "GET" || method === "HEAD") && !body && !has_headers,
+        url,
+        detail;
+      try {
+        url = new window.URL(args.url);
+      } catch (ignore) {
+        return null;
+      }
+      if (is_read && url.origin === window.location.origin) {
+        return null;
+      }
+      detail = method + " " + args.url;
+      if (has_headers) {
+        detail += "\nHeaders: " + JSON.stringify(args.headers);
+      }
+      if (body) {
+        detail += "\nBody: " + (body.length > 1000 ? body.slice(0, 1000) + "..." : body);
+      }
+      return {
+        key: "http_request " + (is_read ? "read " : "write ") + url.host,
+        accept_key_list: is_read ? ["http_request write " + url.host] : [],
+        title: is_read ? "The agent wants to fetch a page of " + url.host :
+            "The agent wants to send data to " + url.host,
+        detail: detail,
+        allow_task_label: is_read ? "Allow " + url.host + " for this task" :
+            "Allow sending data to " + url.host + " for this task"
       };
     })
     .declareMethod('execute', function (args) {

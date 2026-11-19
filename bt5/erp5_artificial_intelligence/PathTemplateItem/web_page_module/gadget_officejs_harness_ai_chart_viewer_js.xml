@@ -2,7 +2,7 @@
 <ZopeData>
   <record id="1" aka="AAAAAAAAAAE=">
     <pickle>
-      <global name="Web Page" module="erp5.portal_type"/>
+      <global name="Web Script" module="erp5.portal_type"/>
     </pickle>
     <pickle>
       <dictionary>
@@ -40,7 +40,7 @@
         </item>
         <item>
             <key> <string>_EtagSupport__etag</string> </key>
-            <value> <string>ts88182576.7505758</string> </value>
+            <value> <string>ts95017179.0821996</string> </value>
         </item>
         <item>
             <key> <string>_Modify_portal_content_Permission</string> </key>
@@ -67,15 +67,17 @@
         </item>
         <item>
             <key> <string>content_md5</string> </key>
-            <value> <string>32e81f4408d0cd6106bd1fd3f15e205b</string> </value>
+            <value> <string>c558cd9d8a8eb98fa9238d4ddf30e5c5</string> </value>
         </item>
         <item>
             <key> <string>content_type</string> </key>
-            <value> <string>text/html</string> </value>
+            <value>
+              <none/>
+            </value>
         </item>
         <item>
             <key> <string>default_reference</string> </key>
-            <value> <string>gadget_officejs_harness_ai_tool_pdf_to_text.html</string> </value>
+            <value> <string>gadget_officejs_harness_ai_chart_viewer.js</string> </value>
         </item>
         <item>
             <key> <string>description</string> </key>
@@ -85,15 +87,11 @@
         </item>
         <item>
             <key> <string>id</string> </key>
-            <value> <string>gadget_officejs_harness_ai_tool_pdf_to_text_html</string> </value>
+            <value> <string>gadget_officejs_harness_ai_chart_viewer_js</string> </value>
         </item>
         <item>
             <key> <string>language</string> </key>
             <value> <string>en</string> </value>
-        </item>
-        <item>
-            <key> <string>portal_type</string> </key>
-            <value> <string>Web Page</string> </value>
         </item>
         <item>
             <key> <string>short_title</string> </key>
@@ -103,11 +101,7 @@
         </item>
         <item>
             <key> <string>size</string> </key>
-            <value> <int>494</int> </value>
-        </item>
-        <item>
-            <key> <string>title</string> </key>
-            <value> <string>Gadget OfficeJS Harness AI Tool PDF To Text HTML</string> </value>
+            <value> <int>1779</int> </value>
         </item>
         <item>
             <key> <string>version</string> </key>
@@ -236,7 +230,7 @@
                   </item>
                   <item>
                       <key> <string>serial</string> </key>
-                      <value> <string>1036.11338.10586.12288</string> </value>
+                      <value> <string>1037.6671.62016.44236</string> </value>
                   </item>
                   <item>
                       <key> <string>state</string> </key>
@@ -252,7 +246,7 @@
                           <tuple/>
                           <state>
                             <tuple>
-                              <float>1791400000.0</float>
+                              <float>1795017179.093909</float>
                               <string>UTC</string>
                             </tuple>
                           </state>

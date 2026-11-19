@@ -82,7 +82,8 @@
             apiKey: content.api_key || "",
             model: content.model || "",
             endpoint: content.endpoint || "chat/completions",
-            thinking: content.thinking === "on"
+            thinking: content.thinking === "on",
+            ask_tool_confirmation: content.ask_tool_confirmation === "on"
           })
             .push(function () {
               return gadget.redirect({command: "display", options: {
@@ -167,7 +168,8 @@
 
     .declareService(function () {
       var gadget = this;
-      return gadget.getSettingList(["baseUrl", "apiKey", "model", "proxy_server_url", "endpoint", "thinking"])
+      return gadget.getSettingList(["baseUrl", "apiKey", "model", "proxy_server_url", "endpoint", "thinking",
+                                    "ask_tool_confirmation"])
         .push(function (setting_list) {
           gadget.state.baseUrl = setting_list[0] || "";
           gadget.state.apiKey = setting_list[1] || "";
@@ -175,6 +177,7 @@
           gadget.state.proxy_server_url = setting_list[3] || "";
           gadget.state.endpoint = setting_list[4] || "chat/completions";
           gadget.state.thinking = Boolean(setting_list[5]);
+          gadget.state.ask_tool_confirmation = Boolean(setting_list[6]);
         })
         .push(function () {
           return gadget.getDeclaredGadget('form_view');
@@ -242,6 +245,19 @@
                 "key": "thinking",
                 "hidden": 0,
                 "type": "CheckBoxField"
+              },
+              "my_ask_tool_confirmation": {
+                "description": "Recommended. Once the conversation holds content written by others " +
+                  "(a fetched page, a PDF...), the agent asks before a request to a new site or an " +
+                  "interactive app, which could send the data of the conversation out of this browser.",
+                "title": "Ask confirmation before sending data out",
+                "default": gadget.state.ask_tool_confirmation,
+                "css_class": "",
+                "required": 0,
+                "editable": 1,
+                "key": "ask_tool_confirmation",
+                "hidden": 0,
+                "type": "CheckBoxField"
               }
             }},
               "_links": {
@@ -253,7 +269,8 @@
             form_definition: {
               group_list: [[
                 "top",
-                [["my_base_url"], ["my_api_key"], ["my_model"], ["my_endpoint"], ["my_thinking"]]
+                [["my_base_url"], ["my_api_key"], ["my_model"], ["my_endpoint"], ["my_thinking"],
+                  ["my_ask_tool_confirmation"]]
               ]]
             }
           });

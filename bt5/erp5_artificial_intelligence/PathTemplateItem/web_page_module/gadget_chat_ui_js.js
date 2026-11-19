@@ -9,9 +9,17 @@
   // whole fetched web page): show raw HTML as text instead of injecting it into
   // the page, where a <base href> would re-point every relative URL (worker,
   // gadgets) and <script>/<img onerror> would run in this origin.
-  // Only links and images to these URL schemes are rendered: a link like
+  // Only links to these URL schemes are rendered: a link like
   // [x](javascript:...) in an untrusted text would run in this origin when
   // clicked. Other URLs, relative ones included, are shown as text.
+  // Images are never loaded: an untrusted ![](https://<this site>/...) would
+  // send, without any click, a GET request with the cookies of the user to
+  // this site (allowed by its img-src 'self'). They are shown as text.
+  function escapeHtml(text) {
+    return (text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
   function isSafeUrl(url) {
     // Browsers ignore control characters and spaces in a URL scheme.
     var scheme = /^([a-z][a-z0-9+.\-]*):/.exec((url || "").replace(/[\u0000-\u0020]/g, "").toLowerCase());
@@ -28,91 +36,28 @@
         return isSafeUrl(token.href) ? false : this.parser.parseInline(token.tokens);
       },
       image: function (token) {
-        return isSafeUrl(token.href) ? false :
-            (token.text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        return escapeHtml(token.text) + (isSafeUrl(token.href) ? " (" + escapeHtml(token.href) + ")" : "");
       }
     }
   });
 
-  var COMMENT_POLL_INTERVAL = 3000,
-    ATTACHMENT_TEXT_MAX_LENGTH = 5 * 1024 * 1024,
-    ATTACHMENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-
-  // An attachment link is a "data:<mime>[;base64],<payload>" URI.
-  function parseDataUri(data_uri) {
-    var match = /^data:([^;,]*)(?:;[^,]*)?,([\s\S]*)$/.exec(data_uri || "");
-    return match ? { mime: match[1], base64: match[2] } : null;
-  }
-
-  function isImageMimeType(mime) {
-    return (/^image\//).test(mime || "");
-  }
-
-  function isTextMimeType(mime) {
-    return (/^text\//).test(mime || "") ||
-      (/^application\/(json|xml|javascript|x-sh)$/).test(mime || "");
-  }
-
-  function base64ByteLength(base64) {
-    var padding = (/={1,2}$/.exec(base64 || "") || [""])[0].length;
-    return Math.floor((base64 || "").length * 3 / 4) - padding;
-  }
-
-  function decodeBase64ToText(base64) {
-    var binary = window.atob(base64), bytes = new Uint8Array(binary.length), i;
-    for (i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return new window.TextDecoder("utf-8", { fatal: false }).decode(bytes);
-  }
-
-  function getAttachmentContentPart(attachment_name, data_uri) {
-    var parsed = parseDataUri(data_uri), text, truncated;
-    if (!parsed) {
-      return null;
-    }
-    if (isImageMimeType(parsed.mime)) {
-      if (base64ByteLength(parsed.base64) > ATTACHMENT_IMAGE_MAX_BYTES) {
-        return { type: "text", text: "[Attachment: " + attachment_name +
-          " - image too large to send (" +
-          Math.round(base64ByteLength(parsed.base64) / 1024) + "KB), skipped]" };
-      }
-      return { type: "image_url", image_url: { url: data_uri } };
-    }
-    if (isTextMimeType(parsed.mime)) {
-      text = decodeBase64ToText(parsed.base64);
-      truncated = text.length > ATTACHMENT_TEXT_MAX_LENGTH;
-      return { type: "text", text: "[Attachment: " + attachment_name + "]\n" +
-        text.slice(0, ATTACHMENT_TEXT_MAX_LENGTH) + (truncated ? "\n[... truncated ...]" : "") };
-    }
-    if (parsed.mime === "application/pdf") {
-      return { type: "text", text: "[Attachment: " + attachment_name +
-        " - a PDF, not sent inline. Call the pdf_to_text tool with file_name=\"" + attachment_name +
-        "\" to read its text content]" };
-    }
-    return { type: "text", text: "[Attachment: " + attachment_name + " (" +
-      (parsed.mime || "unknown type") + ") - not shown, unsupported type]" };
-  }
+  var COMMENT_POLL_INTERVAL = 3000;
 
   // The LLM message of a post (as getCommentPostList returns it), or null for
   // an answer cancelled before the model wrote anything.
   function postToMessage(post) {
-    var content = post.text || "",
-      attachment_part = post.attachment_link ?
-          getAttachmentContentPart(post.attachment_name, post.attachment_link) : null;
+    var content = post.text || "";
     if (post.response) {
       return content.trim() ? { role: "assistant", content: content } : null;
     }
     return {
       role: "user",
-      content: attachment_part ?
-          (attachment_part.type === "image_url" ?
-              [{ type: "text", text: content }, attachment_part] :
-              content + "\n\n" + attachment_part.text) :
+      content: post.attachment_link ?
+          content + "\n\n[Attachment: " + post.attachment_name + " - not sent inline. Call the " +
+            "read_document tool with file_name=\"" + post.attachment_name + "\" to read it]" :
           content
     };
   }
-
 
   function traceToMessageList(trace) {
     var message_list = [];
@@ -141,7 +86,8 @@
           // it ran, or it was not run at the turn limit), servers reject the
           // tool call: say it was not run.
           content: result ? result.content :
-              "Not run: the task stopped before this tool call returned a result."
+              "Not run: the task stopped before this tool call returned a result.",
+          cache_id: result ? result.cache_id : undefined
         });
       });
     });
@@ -778,7 +724,7 @@
           date: new Date().toISOString(),
           text: "",
           response: true,
-          author_title: message.author_title || "Assistant"
+          author_title: message.author_title || gadget.options.author_title || "Assistant"
         }));
         gadget.rendered_tool_message_count = 0;
         gadget.element.querySelector("#post_list").appendChild(gadget.new_message_element);

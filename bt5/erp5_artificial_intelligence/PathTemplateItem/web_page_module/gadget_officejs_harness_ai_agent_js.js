@@ -47,6 +47,12 @@
       message.content.indexOf(CONTEXT_SUMMARY_PREFIX) === 0);
   }
 
+  // JSON.stringify replacer: cache_id and cache_id_list are for the agent
+  // only (see read_cache), not sent to the LLM server.
+  function removeCacheId(key, value) {
+    return key === "cache_id" || key === "cache_id_list" ? undefined : value;
+  }
+
   function truncateForSummary(text, max_chars) {
     if (text.length <= max_chars) {
       return text;
@@ -80,7 +86,8 @@
     return message_list.map(function (message) {
       if (message.role === "assistant" && message.tool_calls && message.tool_calls.length) {
         return "Assistant: " + messageContentToText(message.content) + "\n" + message.tool_calls.map(function (tool_call) {
-          return "  calls " + tool_call.function.name + "(" + (tool_call.function.arguments || "") + ")";
+          return "  calls " + tool_call.function.name + "(" +
+            truncateForSummary(tool_call.function.arguments || "", 2000) + ")";
         }).join("\n");
       }
       if (message.role === "tool") {
@@ -150,6 +157,12 @@
     .allowPublicAcquisition('compactMessageList', function (argument_list) {
       return this.compactMessageList.apply(argument_list[0], [argument_list[1], argument_list[2], argument_list[3]])
     })
+    // For the sub-agents.
+    .allowPublicAcquisition('requestProcessTask', function (argument_list) {
+      return this.requestProcessTask(argument_list[0], Object.assign({}, argument_list[1], {
+        message_list: JSON.stringify(JSON.parse(argument_list[1].message_list), removeCacheId)
+      }));
+    })
     .allowPublicAcquisition('notifyCommentPosted', function () {
       return this.processTask(MAX_LOOP_COUNT);
     })
@@ -167,6 +180,9 @@
         name: client_tool_result.name,
         content: client_tool_result.content,
         sub_message_list: client_tool_result.message_list,
+        displayed: client_tool_result.displayed,
+        cache_id: client_tool_result.cache_id,
+        full_content: client_tool_result.full_content,
         duration_ms: client_tool_result.duration_ms
       });
       message = {tool_message_list: gadget.tool_message_list};
@@ -240,7 +256,12 @@
             after_cut_index,
             index,
             i,
-            previous_summary = null;
+            previous_summary = null,
+            previous_cut_text_list = [],
+            // After the summary, the texts cut in the summarized messages
+            // (see read_cache): the model can still read them.
+            cut_text_header = "\n\n## Cut texts\nThe full texts cut in the summarized messages, " +
+              "readable with read_cache:\n";
           if (context_window) {
             compact_token_budget = context_window - Math.min(CONTEXT_RESERVE_TOKENS, Math.floor(context_window / 4));
             keep_recent_budget = Math.min(KEEP_RECENT_TOKEN_BUDGET, Math.floor(compact_token_budget * 0.35));
@@ -298,6 +319,11 @@
 
           if (old_message_list.length && isSummaryMessage(old_message_list[0])) {
             previous_summary = old_message_list[0].content.slice(CONTEXT_SUMMARY_PREFIX.length);
+            index = previous_summary.indexOf(cut_text_header);
+            if (index !== -1) {
+              previous_cut_text_list = previous_summary.slice(index + cut_text_header.length).split("\n");
+              previous_summary = previous_summary.slice(0, index);
+            }
             old_message_list = old_message_list.slice(1);
           }
           if (!old_message_list.length) {
@@ -334,6 +360,7 @@
               );
             })
             .push(function (result) {
+              var cut_text_list, summary;
               if (result.usage) {
                 summary_usage_totals = result.usage;
               }
@@ -344,13 +371,27 @@
               if (result.finish_reason === "length") {
                 throw new Error("compactMessageList: summary truncated");
               }
+              cut_text_list = previous_cut_text_list;
+              old_message_list.forEach(function (message) {
+                if (message.cache_id) {
+                  cut_text_list.push("- result of " + message.name + ": cache_id \"" + message.cache_id + "\"");
+                }
+                (message.tool_calls || []).forEach(function (tool_call) {
+                  (tool_call.cache_id_list || []).forEach(function (cache_id) {
+                    cut_text_list.push("- argument of a call of " + tool_call["function"].name +
+                      ": cache_id \"" + cache_id + "\"");
+                  });
+                });
+              });
+              summary = result.content + (cut_text_list.length ?
+                  cut_text_header + cut_text_list.slice(-50).join("\n") : "");
               return {
                 message_list: leading_system_message_list.concat([{
                   role: "user",
-                  content: CONTEXT_SUMMARY_PREFIX + result.content
+                  content: CONTEXT_SUMMARY_PREFIX + summary
                 }], recent_message_list),
                 usage_totals: summary_usage_totals,
-                summary: result.content,
+                summary: summary,
                 cut_index: cut_index
               };
             })
@@ -591,7 +632,7 @@
               return gadget.requestProcessTask(
                 gadget.jio_key,
                 {
-                  message_list: JSON.stringify(compacted.message_list),
+                  message_list: JSON.stringify(compacted.message_list, removeCacheId),
                   tool_definition_list: JSON.stringify([])
                 }
               );
@@ -651,7 +692,7 @@
             return gadget.requestProcessTask(
               gadget.jio_key,
               {
-                message_list: JSON.stringify(message_list),
+                message_list: JSON.stringify(message_list, removeCacheId),
                 tool_definition_list: JSON.stringify(tool_definition_list)
               }
             );

@@ -296,6 +296,30 @@
     return out;
   }
 
+  /**
+   * Render an ECharts option once, without DOM (server side rendering to
+   * SVG), to find the errors that would stop its rendering in the chart
+   * viewer, where the model does not see them.
+   */
+  function chartCheck(payload) {
+    if (self.echarts === undefined) {
+      importScripts(self.ECHARTS_URL);
+    }
+    const chart = self.echarts.init(null, null, {
+      renderer: 'svg',
+      ssr: true,
+      width: payload.width || 600,
+      height: payload.height || 400,
+    });
+    try {
+      chart.setOption(payload.option);
+      chart.renderToSVGString();
+    } finally {
+      chart.dispose();
+    }
+    return { ok: true };
+  }
+
   self.onmessage = async (event) => {
     const { id, kind, payload } = event.data;
     try {
@@ -306,6 +330,8 @@
         result = await execWasm(payload);
       } else if (kind === 'compile_check') {
         result = compileCheck(payload.code);
+      } else if (kind === 'chart_check') {
+        result = chartCheck(payload);
       } else {
         result = { ok: false, error: `unknown job kind "${kind}"` };
       }

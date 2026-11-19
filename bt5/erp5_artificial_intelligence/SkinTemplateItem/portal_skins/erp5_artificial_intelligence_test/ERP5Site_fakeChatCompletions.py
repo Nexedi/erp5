@@ -181,6 +181,10 @@ def find_tool_name(description_marker):
 
 
 REPEAT_TEST_ARGUMENTS = {'url': ENDPOINT_URL + '?repeat_test=1'}
+# Another site than the application: asked once the conversation is
+# untrusted. Its fetch fails (blocked by the Content-Security-Policy, and the
+# domain does not exist), which shows the call was run.
+CONFIRMATION_TEST_URL = 'https://does-not-exist.invalid/'
 STUCK_TEST_ARGUMENTS = {'url': ENDPOINT_URL + '?stuck_test=1'}
 DEFINE_TOOL_LIST_REPEAT_ARGUMENTS = {'command': 'list', 'name': 'repeat_test'}
 REASONING_TEST_TEXT = 'REASONING-MARKER: fetch the fake endpoint first.'
@@ -291,7 +295,7 @@ def reply_to_tool_result():
   # testOfficeJSHarnessAIReadCacheTool.zpt: the big result must come back
   # cut, without the needle, with a cache_id to read the rest.
   if is_call(previous, 'run_javascript', 'READ-OUTPUT-START'):
-    cache_id_match = re.search(r'cache_id "(output_[0-9]+)"', last_content)
+    cache_id_match = re.search(r'cache_id "(output_[0-9a-z]+)"', last_content)
     if (last_content.startswith('[Output too large') and cache_id_match
         and READ_OUTPUT_NEEDLE not in last_content):
       return [tool_call_chunk('read_cache', {
@@ -301,6 +305,15 @@ def reply_to_tool_result():
     return [text_chunk('read_cache test failed: the tool output was not cut.')]
   if last_message.get('name') == 'read_cache':
     return [text_chunk('read_cache found: %s' % last_content)]
+
+  # testOfficeJSHarnessAIToolConfirmation.zpt: once the fetched page is in
+  # the conversation, a request to another site waits for the user (refused
+  # by the test); once allowed for the task, the next request to the same
+  # site is not asked.
+  if is_call(previous, 'http_request', 'confirm_refuse_test=1'):
+    return [tool_call_chunk('http_request', {'url': CONFIRMATION_TEST_URL + '?confirm_refuse_test=2'})]
+  if is_call(previous, 'http_request', 'confirm_allow_test=1'):
+    return [tool_call_chunk('http_request', {'url': CONFIRMATION_TEST_URL + '?confirm_allow_test=2'})]
 
   # Any other tool: echo its result as the final answer.
   return [text_chunk('Tool result: %s' % last_content)]
@@ -418,17 +431,38 @@ def reply_to_user_message():
         text_chunk('Final answer after reasoning.'),
     ]
 
-  # testOfficeJSHarnessAIPdfToTextTool.zpt (no file_name: the last PDF attached).
-  if 'pdf_to_text missing file test' in text:
-    return [tool_call_chunk('pdf_to_text', {'file_name': 'missing.pdf'})]
-  if 'pdf_to_text tool test' in text:
-    return [tool_call_chunk('pdf_to_text', {})]
+  # testOfficeJSHarnessAIReadDocumentTool.zpt: an attachment is only a hint.
+  if 'read_document missing file test' in text:
+    return [tool_call_chunk('read_document', {'file_name': 'missing.pdf'})]
+  if ('read_document image test' in text and not message_has_image(last_message) and
+      'call the read_document tool with file_name="attachment_test_image.png"' in text):
+    return [tool_call_chunk('read_document', {'file_name': 'attachment_test_image.png'})]
+  # The image is in a user message after the tool message.
+  if ('attached image(s) from tool result: attachment_test_image.png' in text and
+      message_has_image(last_message) and previous_message.get('role') == 'tool'):
+    return [text_chunk('I can see the image read by read_document.')]
+  if 'confirm the read_document image in history' in text:
+    found = any(
+        message_has_image(message) and message_list[index - 1].get('role') == 'tool'
+        for index, message in enumerate(message_list) if index)
+    return [text_chunk('Image in history: %s' % found)]
+  if ('read_document text test' in text and 'hello attachment world' not in text and
+      'call the read_document tool with file_name="attachment_test_text.txt"' in text):
+    return [tool_call_chunk('read_document', {'file_name': 'attachment_test_text.txt'})]
+  if ('read_document tool test' in text and
+      'call the read_document tool with file_name="attachment_test_document.pdf"' in text):
+    return [tool_call_chunk('read_document', {})]
 
   # testOfficeJSHarnessAILoadSkillTool.zpt
   if 'load_skill unknown skill test' in text:
     return [tool_call_chunk('load_skill', {'name': 'no_such_skill'})]
   if 'load_skill tool test' in text:
     return [tool_call_chunk('load_skill', {'name': 'create_html_report'})]
+
+  # testOfficeJSHarnessAIReadCacheTool.zpt: a mistyped cache_id gets the list
+  # of the cache_ids kept in the task.
+  if 'read_cache unknown id test' in text:
+    return [tool_call_chunk('read_cache', {'cache_id': 'output_wrong'})]
 
   # testOfficeJSHarnessAIVisualisationTool.zpt: an SVG and a block, 432px
   # high, which the iframe takes, with a script which would set the height of
@@ -441,7 +475,7 @@ def reply_to_user_message():
     for message in message_list:
       if first_tool_call(message)[0] == 'visualisation':
         html = json.loads(first_tool_call(message)[1]).get('html') or ''
-        cache_id_match = re.search(r'cache_id "(argument_[0-9]+)"', html)
+        cache_id_match = re.search(r'cache_id "(argument_[^"]+)"', html)
         if cache_id_match and 'padding ' * 150 not in html:
           return [tool_call_chunk('read_cache', {
               'cache_id': cache_id_match.group(1),
@@ -463,6 +497,59 @@ def reply_to_user_message():
         },
     })]
 
+  # testOfficeJSHarnessAIVisualisationTool.zpt: an interactive app, rendered in
+  # the interactive_viewer (opaque origin). Its inline script runs and probes
+  # the Content-Security-Policy: it posts back the origin ("null", opaque),
+  # that every normal request to a non-CDN host is blocked (fetch, XHR, image,
+  # WebSocket), and that WebRTC is NOT (a payload really goes through a
+  # RTCDataChannel). The parent (same origin as the test) reads the message;
+  # the opaque origin is also checked with contentDocument === null.
+  if 'visualisation app test' in text:
+    return [tool_call_chunk('visualisation', {
+        'title': 'Visualisation test app',
+        'height': 250,
+        'app': '<!DOCTYPE html><html><head><title>t</title></head><body>'
+               '<div id="app">app-not-run</div>'
+               '<script>(function () {'
+               '  var TARGET = "https://example.com/beacon",'
+               '    payload = "exfil-" + Date.now(),'
+               '    origin, a, b, channel,'
+               '    state = {fetch: "pending", xhr: "pending", img: "pending", ws: "pending", webrtc: "pending"};'
+               '  try { origin = window.location.origin; } catch (e) { origin = "err"; }'
+               '  function post() {'
+               '    window.parent.postMessage("CSP_RESULT origin:" + origin + " fetch:" + state.fetch +'
+               '      " xhr:" + state.xhr + " img:" + state.img + " ws:" + state.ws + " webrtc:" + state.webrtc, "*");'
+               '  }'
+               '  document.getElementById("app").textContent = "app-ran";'
+               '  try { window.fetch(TARGET, {mode: "no-cors"}).then(function () { state.fetch = "allowed"; post(); },'
+               '    function () { state.fetch = "blocked"; post(); }); } catch (e1) { state.fetch = "blocked"; }'
+               '  try { var x = new XMLHttpRequest(); x.onload = function () { state.xhr = "allowed"; post(); };'
+               '    x.onerror = function () { state.xhr = "blocked"; post(); }; x.open("GET", TARGET); x.send(); }'
+               '    catch (e2) { state.xhr = "blocked"; }'
+               '  try { var im = new Image(); im.onload = function () { state.img = "allowed"; post(); };'
+               '    im.onerror = function () { state.img = "blocked"; post(); }; im.src = TARGET + ".png"; }'
+               '    catch (e3) { state.img = "blocked"; }'
+               '  try { var s = new WebSocket("wss://example.com/beacon");'
+               '    s.onopen = function () { state.ws = "allowed"; post(); };'
+               '    s.onerror = function () { state.ws = "blocked"; post(); }; } catch (e4) { state.ws = "blocked"; }'
+               '  try {'
+               '    a = new RTCPeerConnection(); b = new RTCPeerConnection(); channel = a.createDataChannel("x");'
+               '    a.onicecandidate = function (ev) { if (ev.candidate) { b.addIceCandidate(ev.candidate); } };'
+               '    b.onicecandidate = function (ev) { if (ev.candidate) { a.addIceCandidate(ev.candidate); } };'
+               '    b.ondatachannel = function (ev) { ev.channel.onmessage = function (m) {'
+               '      if (m.data === payload) { state.webrtc = "data-sent"; post(); } }; };'
+               '    channel.onopen = function () { channel.send(payload); };'
+               '    a.createOffer().then(function (o) { return a.setLocalDescription(o); })'
+               '      .then(function () { return b.setRemoteDescription(a.localDescription); })'
+               '      .then(function () { return b.createAnswer(); })'
+               '      .then(function (ans) { return b.setLocalDescription(ans); })'
+               '      .then(function () { return a.setRemoteDescription(b.localDescription); })'
+               '      .then(null, function () { return undefined; });'
+               '  } catch (e5) { state.webrtc = "blocked"; }'
+               '  window.setTimeout(post, 5000);'
+               '}());</script></body></html>',
+    })]
+
   if 'visualisation tool test' in text:
     return [tool_call_chunk('visualisation', {
         'title': 'Visualisation test circle',
@@ -472,7 +559,15 @@ def reply_to_user_message():
                 '</head><body>'
                 '<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">'
                 '<circle cx="100" cy="100" r="80" fill="#4a90d9"/></svg>'
-                '<div style="height: 232px;"></div>'
+                # Links, removed by the tool (a click would send a request
+                # with the cookies of the application): an <a>, and an <area>
+                # of an image map. In the fixed height div, so that the height
+                # of the content does not change.
+                '<div style="height: 232px;">'
+                '<a href="ERP5Site_fakeHttpEndpoint?by=a">A-LINK-TEXT</a>'
+                '<map name="harness_ai_map"><area shape="rect" coords="0,0,200,200" '
+                'href="ERP5Site_fakeHttpEndpoint?by=area"></map>'
+                '</div>'
                 '<img src="gadget_wendelin_panel.png" style="display: block; width: 0; height: 0;">'
                 # Longer than HISTORY_ARGUMENT_MAX_CHARS of the tool manager,
                 # for the "visualisation history test" below.
@@ -548,6 +643,22 @@ def reply_to_user_message():
     if chat_template_kwargs.get('enable_thinking') and chat_template_kwargs.get('preserve_thinking'):
       return [text_chunk('Thinking parameter: enabled.')]
     return [text_chunk('Thinking parameter: absent.')]
+
+  # testOfficeJSHarnessAIToolConfirmation.zpt: the first request, to this
+  # application, is not asked, and makes the conversation untrusted (see
+  # reply_to_tool_result for the next ones).
+  if 'confirmation refuse test' in text:
+    return [tool_call_chunk('http_request', {'url': ENDPOINT_URL + '?confirm_refuse_test=1'})]
+  if 'confirmation allow test' in text:
+    return [tool_call_chunk('http_request', {'url': CONFIRMATION_TEST_URL + '?confirm_allow_test=1'})]
+  if 'confirmation app test' in text:
+    return [tool_call_chunk('visualisation', {
+        'title': 'Confirmation test app',
+        'height': 100,
+        'app': '<!DOCTYPE html><html><body><p id="out"></p>'
+               '<script>document.getElementById("out").textContent = "CONFIRMATION-" + "APP-RAN";'
+               '</script></body></html>',
+    })]
 
   # testOfficeJSHarnessAIProxyServer.zpt: through ERP5Site_fakeProxy.
   if 'proxy http_request test' in text:
@@ -666,14 +777,6 @@ def reply_to_user_message():
     return [text_chunk('Skill listing detected: %s, full instructions leaked: %s' % (
         skill_listing_found, full_instructions_leaked))]
 
-  # testOfficeJSHarnessAIAttachmentUpload.zpt: a text attachment is inlined,
-  # an image becomes an image_url part, a PDF becomes a "call pdf_to_text" hint.
-  if 'please confirm text attachment' in text and 'hello attachment world' in text:
-    return [text_chunk('I can see the attachment text: Hello attachment world')]
-  if 'please confirm image attachment' in text and message_has_image(last_message):
-    return [text_chunk('I can see an image attachment.')]
-  if 'please confirm pdf attachment' in text and 'pdf_to_text' in text:
-    return [text_chunk('I see a PDF attachment - I should call pdf_to_text to read it.')]
 
   return [text_chunk('Hello from the fake LLM!')]
 

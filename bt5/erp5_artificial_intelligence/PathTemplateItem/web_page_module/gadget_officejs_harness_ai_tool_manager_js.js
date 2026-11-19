@@ -7,7 +7,7 @@
       "tool_run_javascript",
       "tool_run_wasm",
       "tool_http_request",
-      "tool_pdf_to_text",
+      "tool_read_document",
       "tool_load_skill",
       "tool_execution_plan",
       "tool_define_tool",
@@ -36,7 +36,45 @@
     TOOL_DISABLED_NOTICE = "This tool is now disabled for the rest of this task.",
     TOOL_CALL_REPEAT_STOP_LIMIT = 5,
     TOOL_CALL_REPEAT_SYSTEM_PROMPT = "Do not repeat a tool call with the same name and arguments: it " +
-      "gives the same result. Change the arguments, use another tool, or report the problem.";
+      "gives the same result. Change the arguments, use another tool, or report the problem.",
+    USER_REFUSED_TOOL_CALL_RESULT = "Not run: the user refused this call. Do not try to get the same " +
+      "result another way: go on with the results you have, or ask the user.",
+    CONTEXT_SUMMARY_PREFIX = "[context summary]\n",
+    TOOL_IMAGE_MESSAGE_PREFIX = "Attached image(s) from tool result: ";
+
+  function isUntrustedMessageList(message_list, tool_list) {
+    return message_list.some(function (message) {
+      var tool;
+      if (message.role === "tool") {
+        tool = findClientTool(message.name, tool_list);
+        return !tool || Boolean(tool.definition.untrusted_output);
+      }
+      return message.role === "user" && typeof message.content === "string" &&
+        message.content.indexOf(CONTEXT_SUMMARY_PREFIX) === 0;
+    });
+  }
+
+  function getToolImageMessageList(result_list) {
+    var image_result_list = result_list.filter(function (tool_result) {
+      return tool_result.image_url;
+    });
+    if (!image_result_list.length) {
+      return [];
+    }
+    return [{
+      role: "user",
+      content: [{type: "text", text: TOOL_IMAGE_MESSAGE_PREFIX + image_result_list.map(function (tool_result) {
+        return tool_result.image_name;
+      }).join(", ")}].concat(image_result_list.map(function (tool_result) {
+        return {type: "image_url", image_url: {url: tool_result.image_url}};
+      }))
+    }];
+  }
+
+  function isToolImageMessage(message) {
+    return Array.isArray(message.content) && message.content[0].type === "text" &&
+      message.content[0].text.indexOf(TOOL_IMAGE_MESSAGE_PREFIX) === 0;
+  }
 
   function findClientTool(name, tool_list) {
     var i;
@@ -94,20 +132,13 @@
       })
       .push(function (result) {
         var is_structured_result = Boolean(result && typeof result === "object" && result.hasOwnProperty("content")),
-          message_list = is_structured_result ? result.message_list : undefined,
-          execution_plan = is_structured_result ? result.execution_plan : undefined,
-          usage_totals = is_structured_result ? result.usage_totals : undefined,
-          content = is_structured_result ? result.content : result,
-          content_text = typeof content === "string" ? content : JSON.stringify(content);
-        return {
+          content = is_structured_result ? result.content : result;
+        return Object.assign({}, is_structured_result ? result : {}, {
           tool_call_id: tool_call.id,
           name: tool_call.function.name,
-          content: content_text,
-          message_list: message_list,
-          execution_plan: execution_plan,
-          usage_totals: usage_totals,
+          content: typeof content === "string" ? content : JSON.stringify(content),
           duration_ms: Date.now() - start_time
-        };
+        });
       }, function (e) {
       result = "Error running tool \"" + tool_call.function.name + "\": " + JSON.stringify(e, Object.getOwnPropertyNames(e));
       return {
@@ -126,7 +157,7 @@
   function getTurnStartIndex(message_list) {
     var i;
     for (i = message_list.length - 1; i >= 0; i -= 1) {
-      if (message_list[i].role === "user") {
+      if (message_list[i].role === "user" && !isToolImageMessage(message_list[i])) {
         return i + 1;
       }
     }
@@ -209,7 +240,7 @@
   // The element to show in the answer for a tool call with its result
   // content, from the getResultDom method of its tool if it has one (eg.
   // visualisation), or null.
-  function getToolResultDom(tool_call, content, tool_list) {
+  function getToolResultDom(tool_call, content, tool_list, displayed) {
     var tool = findClientTool(tool_call["function"].name, tool_list),
       args;
     if (!tool || !tool.gadget || typeof tool.gadget.getResultDom !== "function") {
@@ -219,7 +250,7 @@
     if (args === null) {
       return null;
     }
-    return tool.gadget.getResultDom(args, content);
+    return tool.gadget.getResultDom(args, content, displayed);
   }
 
   function getNotRunToolResultList(tool_call_list, content) {
@@ -273,6 +304,7 @@
     .declareMethod('render', function (options) {
       var gadget = this;
       gadget.options = options;
+      gadget.allowed_key_dict = {};
       return new RSVP.Queue(RSVP.all(STATIC_TOOL_SCOPE_LIST.map(function (scope) {
           return gadget.getDeclaredGadget(scope);
         })))
@@ -381,13 +413,20 @@
     // stored: removes what the cancelled jobs left, and the execution plan
     // is no more the one updated by the processing.
     .declareMethod('clean', function () {
-      var element = this.element.querySelector(".sandbox");
+      var gadget = this,
+        element = gadget.element.querySelector(".sandbox");
       while (element.firstChild) {
         element.removeChild(element.firstChild);
       }
-      return this.getDeclaredGadget("tool_execution_plan")
+      return gadget.getDeclaredGadget("tool_execution_plan")
         .push(function (tool_gadget) {
           return tool_gadget.clean();
+        })
+        .push(function () {
+          return gadget.getDeclaredGadget("confirmation");
+        })
+        .push(function (confirmation_gadget) {
+          return confirmation_gadget.close();
         });
     })
     .declareMethod('setExecutionPlan', function (execution_plan) {
@@ -426,11 +465,61 @@
     .allowPublicAcquisition('getToolDefinitionList', function (argument_list) {
       return getToolDefinitionList(this.tool_list, argument_list[0], argument_list[1]);
     })
+    .declareMethod('askConfirmationList', function (tool_call_list, tool_list) {
+      var gadget = this,
+        refused_dict = {},
+        queue = new RSVP.Queue();
+      tool_call_list.forEach(function (tool_call) {
+        queue
+          .push(function () {
+            var tool = findClientTool(tool_call["function"].name, tool_list),
+              args = window.ChatToolCommon.parseToolCallArguments(tool_call["function"].arguments);
+            if (!tool || !args || !tool.gadget || typeof tool.gadget.getConfirmation !== "function") {
+              return null;
+            }
+            return tool.gadget.getConfirmation(args);
+          })
+          .push(function (confirmation) {
+            if (!confirmation || gadget.allowed_key_dict[confirmation.key] ||
+                (confirmation.accept_key_list || []).some(function (key) {
+                  return gadget.allowed_key_dict[key];
+                })) {
+              return;
+            }
+            return gadget.getDeclaredGadget("confirmation")
+              .push(function (confirmation_gadget) {
+                return confirmation_gadget.ask(confirmation);
+              })
+              .push(function (choice) {
+                if (choice === "task") {
+                  gadget.allowed_key_dict[confirmation.key] = true;
+                } else if (choice !== "once") {
+                  refused_dict[tool_call.id] = true;
+                }
+              });
+          });
+      });
+      return queue.push(function () {
+        return refused_dict;
+      });
+    })
     .declareMethod('runToolCallList', function (tool_call_list, message_list, option_dict) {
       var gadget = this,
         tool_list = gadget.tool_list,
-        result_list = [];
+        result_list = [],
+        refused_dict = {};
       option_dict = option_dict || {};
+
+      function runCall(tool_call) {
+        if (refused_dict[tool_call.id]) {
+          return {
+            tool_call_id: tool_call.id,
+            name: tool_call["function"].name,
+            content: USER_REFUSED_TOOL_CALL_RESULT
+          };
+        }
+        return runOneClientToolCall(tool_call, message_list, tool_list);
+      }
 
       // Tools hidden from this caller (eg. spawn_subagent for a sub-agent)
       // are not run even if the model calls them anyway.
@@ -440,7 +529,21 @@
         });
       }
 
-      return gadget.getDeclaredGadget("tool_read_cache")
+      return new RSVP.Queue()
+        .push(function () {
+          if (!gadget.options.ask_tool_confirmation ||
+              option_dict.turn_limit_reached || option_dict.finish_reason === "length" ||
+              !(option_dict.ask_tool_confirmation || isUntrustedMessageList(message_list, gadget.tool_list))) {
+            return;
+          }
+          return gadget.askConfirmationList(tool_call_list, tool_list)
+            .push(function (result) {
+              refused_dict = result;
+            });
+        })
+        .push(function () {
+          return gadget.getDeclaredGadget("tool_read_cache");
+        })
         .push(function (read_cache) {
           var queue;
           if (option_dict.turn_limit_reached) {
@@ -460,15 +563,17 @@
               return Boolean(tool && tool.definition && tool.definition.executionMode === "sequential");
             })) {
             return RSVP.all(tool_call_list.map(function (tool_call, i) {
-              return new RSVP.Queue(runOneClientToolCall(tool_call, message_list, tool_list))
+              return new RSVP.Queue(runCall(tool_call))
                 .push(function (tool_result) {
                   result_list[i] = tool_result;
                   return read_cache.limitToolOutput(tool_result.content);
                 })
-                .push(function (content) {
-                  result_list[i].content = content;
+                .push(function (limited) {
+                  result_list[i].content = limited.content;
+                  result_list[i].cache_id = limited.cache_id;
+                  result_list[i].full_content = limited.full_content;
                   if (option_dict.notify_tool_result) {
-                    return new RSVP.Queue(getToolResultDom(tool_call, content, tool_list))
+                    return new RSVP.Queue(getToolResultDom(tool_call, limited.content, tool_list, result_list[i].displayed))
                       .push(function (result_dom) {
                         result_list[i].result_dom = result_dom;
                         return gadget.notifyToolResult(result_list[i]);
@@ -485,16 +590,18 @@
           tool_call_list.forEach(function (tool_call, i) {
             queue
               .push(function () {
-                return runOneClientToolCall(tool_call, message_list, tool_list);
+                return runCall(tool_call);
               })
               .push(function (tool_result) {
                 result_list[i] = tool_result;
                 return read_cache.limitToolOutput(tool_result.content);
               })
-              .push(function (content) {
-                result_list[i].content = content;
+              .push(function (limited) {
+                result_list[i].content = limited.content;
+                result_list[i].cache_id = limited.cache_id;
+                result_list[i].full_content = limited.full_content;
                 if (option_dict.notify_tool_result) {
-                  return new RSVP.Queue(getToolResultDom(tool_call, content, tool_list))
+                  return new RSVP.Queue(getToolResultDom(tool_call, limited.content, tool_list, result_list[i].displayed))
                     .push(function (result_dom) {
                       result_list[i].result_dom = result_dom;
                       return gadget.notifyToolResult(result_list[i]);
@@ -514,9 +621,10 @@
                 role: "tool",
                 tool_call_id: tool_result.tool_call_id,
                 name: tool_result.name,
-                content: tool_result.content
+                content: tool_result.content,
+                cache_id: tool_result.cache_id
               };
-            }),
+            }).concat(getToolImageMessageList(result_list)),
             usage_totals_list: result_list.map(function (tool_result) {
               return tool_result.usage_totals;
             }).filter(Boolean)
@@ -542,7 +650,7 @@
         if (tool_message_list[i].role === "tool" &&
             tool_call_dict.hasOwnProperty(tool_message_list[i].tool_call_id)) {
           promise_list.push(getToolResultDom(tool_call_dict[tool_message_list[i].tool_call_id],
-            tool_message_list[i].content, tool_list));
+            tool_message_list[i].content, tool_list, tool_message_list[i].displayed));
         }
       }
       return new RSVP.Queue(RSVP.all(promise_list))

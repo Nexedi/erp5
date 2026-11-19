@@ -67,7 +67,7 @@
         </item>
         <item>
             <key> <string>content_md5</string> </key>
-            <value> <string>c309f93fa21ac169cc279d3e1d7d25fa</string> </value>
+            <value> <string>5ac2791e8db38da9ee55754ff825892a</string> </value>
         </item>
         <item>
             <key> <string>content_type</string> </key>
@@ -75,7 +75,7 @@
         </item>
         <item>
             <key> <string>default_reference</string> </key>
-            <value> <string>gadget_officejs_harness_ai_visualisation_viewer.html</string> </value>
+            <value> <string>gadget_officejs_harness_ai_chart_viewer.html</string> </value>
         </item>
         <item>
             <key> <string>description</string> </key>
@@ -85,7 +85,7 @@
         </item>
         <item>
             <key> <string>id</string> </key>
-            <value> <string>gadget_officejs_harness_ai_visualisation_viewer_html</string> </value>
+            <value> <string>gadget_officejs_harness_ai_chart_viewer_html</string> </value>
         </item>
         <item>
             <key> <string>language</string> </key>
@@ -103,11 +103,11 @@
         </item>
         <item>
             <key> <string>size</string> </key>
-            <value> <int>1068</int> </value>
+            <value> <int>866</int> </value>
         </item>
         <item>
             <key> <string>title</string> </key>
-            <value> <string>Gadget OfficeJS Harness AI Visualisation Viewer HTML</string> </value>
+            <value> <string>Gadget OfficeJS Harness AI Chart Viewer HTML</string> </value>
         </item>
         <item>
             <key> <string>version</string> </key>

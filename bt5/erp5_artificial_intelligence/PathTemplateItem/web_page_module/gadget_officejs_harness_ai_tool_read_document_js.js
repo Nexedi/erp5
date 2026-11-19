@@ -36,11 +36,29 @@
     };
   }
 
-  // The attachment link is a "data:<mime>[;base64],<payload>" URI (see
-  // gadget_chat_ui_js.js's getAttachmentContentPart/parseDataUri).
+  // The attachment link is a "data:<mime>[;base64],<payload>" URI.
   function parseDataUri(data_uri) {
     var match = /^data:([^;,]*)(?:;[^,]*)?,([\s\S]*)$/.exec(data_uri || "");
     return match ? { mime: match[1], base64: match[2] } : null;
+  }
+
+  function decodeBase64ToText(base64) {
+    var binary = window.atob(base64), bytes = new Uint8Array(binary.length), i;
+    for (i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    try {
+      return new window.TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function readText(text, args, locate) {
+    if (args.pattern) {
+      return window.ChatToolCommon.searchText(text, args.pattern, locate);
+    }
+    return window.ChatToolCommon.readTextWindow(text, args.min_chars, args.max_chars, locate);
   }
 
   rJS(window)
@@ -51,26 +69,27 @@
     })
     .declareMethod('getDefinition', function () {
       return {
-        name: "pdf_to_text",
-        description: "Read the text of a PDF the user attached to this conversation: attached PDFs " +
-          "are not sent to you otherwise. One call returns at most " +
-          window.ChatToolCommon.TEXT_WINDOW_CHARS +
-          " chars. For a long PDF, read its start (table of contents), then search it with " +
+        name: "read_document",
+        description: "Read a file the user attached to this conversation: attached files (PDF, text, " +
+          "CSV, JSON, code, images...) are not sent to you otherwise. An image is shown to you only in the current turn. " +
+          "For a text, one call returns at most " + window.ChatToolCommon.TEXT_WINDOW_CHARS +
+          " chars. For a long document, read its start (table of contents), then search it with " +
           "`pattern` and read around the matches with min_chars.",
         allow_repeat: true,
+        untrusted_output: true,
         parameters: {
           type: "object",
           properties: {
-            file_name: { type: "string", description: "Exact file name of the attachment (default: the last PDF attached)." },
+            file_name: { type: "string", description: "Exact file name of the attachment (default: the last file attached)." },
             min_chars: { type: "integer", description: "Char offset to start reading from (default 0)." },
             max_chars: { type: "integer", description: "Char offset to stop at (default and maximum: min_chars + " +
               window.ChatToolCommon.TEXT_WINDOW_CHARS + ")." },
             pattern: { type: "string", description: "Search the whole text instead of reading it: a case-insensitive regular " +
-              "expression (eg. \"deadline|closing date\"). Returns each match with its page, " +
-              "char offset and " + window.ChatToolCommon.TEXT_SEARCH_CONTEXT_CHARS +
+              "expression (eg. \"deadline|closing date\"). Returns each match with its char offset (and its " +
+              "page for a PDF) and " + window.ChatToolCommon.TEXT_SEARCH_CONTEXT_CHARS +
               " chars of context on each side, at most " + window.ChatToolCommon.TEXT_SEARCH_MAX_MATCHES +
               " matches. min_chars and max_chars are ignored." },
-            timeout_ms: { type: "integer", description: "Deadline in ms (default 30000, max 120000)." }
+            timeout_ms: { type: "integer", description: "Deadline in ms for a PDF (default 30000, max 120000)." }
           }
         }
       };
@@ -80,38 +99,51 @@
       return gadget.getCommentPostList(gadget.jio_key)
         .push(function (post_list) {
           var candidate_list = post_list.filter(function (post) {
-              return post.attachment_link && (/^data:application\/pdf/i).test(post.attachment_link) &&
-                (!args.file_name || post.attachment_name === args.file_name);
+              return post.attachment_link && (!args.file_name || post.attachment_name === args.file_name);
             }),
             post,
-            parsed;
+            parsed,
+            mime,
+            text;
           if (!candidate_list.length) {
-            return "ERROR: no PDF attachment" + (args.file_name ? " named \"" + args.file_name + "\"" : "") +
+            return "ERROR: no attachment" + (args.file_name ? " named \"" + args.file_name + "\"" : "") +
               " found in this conversation.";
           }
           post = candidate_list[candidate_list.length - 1];
           parsed = parseDataUri(post.attachment_link);
+          mime = parsed.mime || "unknown type";
+          if ((/^image\//).test(mime)) {
+            return {
+              content: "Image: " + post.attachment_name + " (" + mime + "): it is shown to you in the " +
+                "next message, only in this turn. Call read_document again to see it later.",
+              image_name: post.attachment_name,
+              image_url: post.attachment_link
+            };
+          }
+          if (mime !== "application/pdf") {
+            text = decodeBase64ToText(parsed.base64);
+            if (text === null) {
+              return "ERROR: \"" + post.attachment_name + "\" (" + mime +
+                ") is a binary file, not a PDF or a text: it can not be read.";
+            }
+            return "Document: " + post.attachment_name + " (" + mime + ", " +
+              text.length + " chars total)\n\n" + readText(text, args);
+          }
           return gadget.runSandboxJob("js", {
             code: PDF_EXTRACT_SANDBOX_CODE,
             args: { base64: parsed.base64 },
             libraries: [PDFJS_SCRIPT_URL]
           }, args.timeout_ms || 30000)
             .push(function (result) {
-              var pdf = result.result,
-                locate,
-                header;
+              var pdf = result.result;
               if (!result.ok) {
                 return "ERROR: " + (result.error || JSON.stringify(result)) +
                   (result.stack ? "\n" + result.stack : "") +
                   (result.logs && result.logs.length ? "\n\nconsole:\n" + result.logs.join("\n") : "");
               }
-              locate = pageLocator(pdf.page_start_list);
-              header = "PDF: " + post.attachment_name + " (" + pdf.num_pages + " page" +
-                  (pdf.num_pages === 1 ? "" : "s") + ", " + pdf.text.length + " chars total)\n\n";
-              if (args.pattern) {
-                return header + window.ChatToolCommon.searchText(pdf.text, args.pattern, locate);
-              }
-              return header + window.ChatToolCommon.readTextWindow(pdf.text, args.min_chars, args.max_chars, locate);
+              return "PDF: " + post.attachment_name + " (" + pdf.num_pages + " page" +
+                (pdf.num_pages === 1 ? "" : "s") + ", " + pdf.text.length + " chars total)\n\n" +
+                readText(pdf.text, args, pageLocator(pdf.page_start_list));
             });
         });
     });
