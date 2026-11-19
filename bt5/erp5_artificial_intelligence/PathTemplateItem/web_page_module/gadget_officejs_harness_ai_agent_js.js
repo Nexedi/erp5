@@ -394,8 +394,8 @@
           var head_message_list = result_list[0],
             history = result_list[1];
           // The long arguments of the earlier tool calls (eg. the HTML of
-          // visualisation) are cut, readable with read_tool_output.
-          return gadget.tool_manager.limitHistoryArgument(history.message_list)
+          // visualisation) are cut, readable with read_cache.
+          return gadget.tool_manager.limitToolArgument(history.message_list)
             .push(function (message_list) {
               return gadget.compactMessageList(head_message_list.concat(message_list), undefined, null,
                 history.cut_list.map(function (cut) {
@@ -553,9 +553,9 @@
           });
       }
 
-      function loop_call(loop_count, message_list, pending_result, retry_count_dict) {
+      function loop_call(loop_count, message_list, pending_tool_round, retry_count_dict) {
         var has_tool_call = Boolean(
-            pending_result && pending_result.tool_calls && pending_result.tool_calls.length
+            pending_tool_round && pending_tool_round.tool_calls && pending_tool_round.tool_calls.length
           );
 
         // report what it found, instead of losing all of its work.
@@ -563,7 +563,7 @@
           queue_loop
             .push(function () {
               if (has_tool_call) {
-                return gadget.tool_manager.runToolCallList(pending_result.tool_calls, message_list, {
+                return gadget.tool_manager.runToolCallList(pending_tool_round.tool_calls, message_list, {
                   turn_limit_reached: true
                 });
               }
@@ -610,14 +610,14 @@
         if (has_tool_call) {
           queue_loop
             .push(function () {
-              return gadget.tool_manager.runToolCallList(pending_result.tool_calls, message_list, {
-                finish_reason: pending_result.finish_reason,
+              return gadget.tool_manager.runToolCallList(pending_tool_round.tool_calls, message_list, {
+                finish_reason: pending_tool_round.finish_reason,
                 notify_tool_result: true
               });
             })
             .push(function (tool_round) {
-              tool_round.result_list.forEach(function (client_tool_result) {
-                window.ChatToolCommon.addUsageTotals(usage_totals, client_tool_result.usage_totals);
+              tool_round.usage_totals_list.forEach(function (tool_usage_totals) {
+                window.ChatToolCommon.addUsageTotals(usage_totals, tool_usage_totals);
               });
               return loop_call(
                 loop_count + 1,
@@ -686,7 +686,7 @@
                   return loop_call(
                     loop_count + 1,
                     message_list.concat([result.message]),
-                    result,
+                    {tool_calls: result.tool_calls, finish_reason: result.finish_reason},
                     {}
                   );
                 });
@@ -729,7 +729,7 @@
                     throw e;
                   }
                   last_usage_anchor = null;
-                  return loop_call(loop_count, compacted.message_list, pending_result, retry_count_dict);
+                  return loop_call(loop_count, compacted.message_list, pending_tool_round, retry_count_dict);
                 });
             }
             delay = window.ChatToolCommon.getRetryDelay(e, retry_count);
@@ -747,7 +747,7 @@
                 return RSVP.delay(delay);
               })
               .push(function () {
-                return loop_call(loop_count, message_list, pending_result, retry_count_dict);
+                return loop_call(loop_count, message_list, pending_tool_round, retry_count_dict);
               });
           });
       }

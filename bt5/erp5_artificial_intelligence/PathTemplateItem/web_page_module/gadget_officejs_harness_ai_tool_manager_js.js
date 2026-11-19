@@ -12,7 +12,7 @@
       "tool_execution_plan",
       "tool_define_tool",
       "tool_spawn_subagent",
-      "tool_read_tool_output",
+      "tool_read_cache",
       "tool_visualisation"
     ],
     // Result of the tool calls of a response cut by the max output tokens:
@@ -35,13 +35,6 @@
     // message_list keeps that tool removed for the rest of the task.
     TOOL_DISABLED_NOTICE = "This tool is now disabled for the rest of this task.",
     TOOL_CALL_REPEAT_STOP_LIMIT = 5,
-    // In the history sent to the model, a string argument of a tool call of
-    // an earlier answer longer than HISTORY_ARGUMENT_MAX_CHARS (eg. the HTML
-    // of visualisation, the code of run_javascript) is cut to its first
-    // HISTORY_ARGUMENT_SHOWN_CHARS: the model reads the rest with
-    // read_tool_output.
-    HISTORY_ARGUMENT_MAX_CHARS = 1000,
-    HISTORY_ARGUMENT_SHOWN_CHARS = 500,
     TOOL_CALL_REPEAT_SYSTEM_PROMPT = "Do not repeat a tool call with the same name and arguments: it " +
       "gives the same result. Change the arguments, use another tool, or report the problem.";
 
@@ -55,52 +48,11 @@
     return null;
   }
 
-  // Escape the raw control characters some models write inside JSON
-  // strings (eg. a real newline in a "code" argument), which JSON.parse
-  // rejects. Characters outside strings are whitespace and kept as is.
-  function repairJson(text) {
-    var result = "", in_string = false, i, c;
-    for (i = 0; i < text.length; i += 1) {
-      c = text.charAt(i);
-      if (in_string && c === "\\") {
-        result += c + text.charAt(i + 1);
-        i += 1;
-      } else if (c === "\"") {
-        in_string = !in_string;
-        result += c;
-      } else if (in_string && c < " ") {
-        result += c === "\n" ? "\\n" : c === "\r" ? "\\r" : c === "\t" ? "\\t" :
-            "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4);
-      } else {
-        result += c;
-      }
-    }
-    return result;
-  }
-
-  // Arguments of a tool call, or null if they are not a JSON object even
-  // after repair. The tool is then not run, and the model is told why.
-  function parseToolCallArguments(text) {
-    var args;
-    if (!text || !text.trim()) {
-      return {};
-    }
-    try {
-      args = JSON.parse(text);
-    } catch (ignore) {
-      try {
-        args = JSON.parse(repairJson(text));
-      } catch (ignore2) {
-        return null;
-      }
-    }
-    return (args && typeof args === "object" && !Array.isArray(args)) ? args : null;
-  }
 
   // The result of the tool call, with duration_ms: how long the tool ran.
   function runClientToolCall(tool_call, tool_list) {
     var tool = findClientTool(tool_call.function.name, tool_list),
-      args = parseToolCallArguments(tool_call.function.arguments),
+      args = window.ChatToolCommon.parseToolCallArguments(tool_call.function.arguments),
       start_time = Date.now(),
       validation,
       result;
@@ -263,7 +215,7 @@
     if (!tool || !tool.gadget || typeof tool.gadget.getResultDom !== "function") {
       return null;
     }
-    args = parseToolCallArguments(tool_call["function"].arguments);
+    args = window.ChatToolCommon.parseToolCallArguments(tool_call["function"].arguments);
     if (args === null) {
       return null;
     }
@@ -451,49 +403,12 @@
           return tool_gadget.getExecutionPlan();
         });
     })
-    // The messages of the history with the long string arguments of their
-    // tool calls cut (see HISTORY_ARGUMENT_MAX_CHARS), their full value being
-    // kept by read_tool_output. The stored trace is not changed.
-    .declareMethod('limitHistoryArgument', function (message_list) {
-      var gadget = this,
-        argument_list = [],
-        limited_message_list;
-      limited_message_list = message_list.map(function (message) {
-        if (message.role !== "assistant" || !message.tool_calls) {
-          return message;
-        }
-        return Object.assign({}, message, {tool_calls: message.tool_calls.map(function (tool_call) {
-          var args = parseToolCallArguments(tool_call["function"].arguments),
-            is_cut = false;
-          if (args === null) {
-            return tool_call;
-          }
-          Object.keys(args).forEach(function (key) {
-            var value = args[key],
-              output_id;
-            if (typeof value === "string" && value.length > HISTORY_ARGUMENT_MAX_CHARS) {
-              output_id = "argument_" + (argument_list.length + 1);
-              argument_list.push({output_id: output_id, text: value});
-              args[key] = value.slice(0, HISTORY_ARGUMENT_SHOWN_CHARS) + "\n[... cut: " + value.length +
-                " chars in all. The full value is kept as output_id \"" + output_id + "\": call " +
-                "read_tool_output to read or search it.]";
-              is_cut = true;
-            }
-          });
-          if (!is_cut) {
-            return tool_call;
-          }
-          return Object.assign({}, tool_call, {
-            "function": Object.assign({}, tool_call["function"], {arguments: JSON.stringify(args)})
-          });
-        })});
-      });
-      return gadget.getDeclaredGadget("tool_read_tool_output")
-        .push(function (read_tool_output) {
-          return read_tool_output.keepHistoryArgumentList(argument_list);
-        })
-        .push(function () {
-          return limited_message_list;
+    // The messages of the history with the long arguments of their tool
+    // calls cut, readable with read_cache (see its limitToolArgument).
+    .declareMethod('limitToolArgument', function (message_list) {
+      return this.getDeclaredGadget("tool_read_cache")
+        .push(function (read_cache) {
+          return read_cache.limitToolArgument(message_list);
         });
     })
     .declareMethod('getToolPromptList', function () {
@@ -525,8 +440,8 @@
         });
       }
 
-      return gadget.getDeclaredGadget("tool_read_tool_output")
-        .push(function (read_tool_output) {
+      return gadget.getDeclaredGadget("tool_read_cache")
+        .push(function (read_cache) {
           var queue;
           if (option_dict.turn_limit_reached) {
             result_list = getNotRunToolResultList(tool_call_list, TURN_LIMIT_TOOL_CALL_RESULT);
@@ -548,7 +463,7 @@
               return new RSVP.Queue(runOneClientToolCall(tool_call, message_list, tool_list))
                 .push(function (tool_result) {
                   result_list[i] = tool_result;
-                  return read_tool_output.limitToolOutput(tool_result.content);
+                  return read_cache.limitToolOutput(tool_result.content);
                 })
                 .push(function (content) {
                   result_list[i].content = content;
@@ -574,7 +489,7 @@
               })
               .push(function (tool_result) {
                 result_list[i] = tool_result;
-                return read_tool_output.limitToolOutput(tool_result.content);
+                return read_cache.limitToolOutput(tool_result.content);
               })
               .push(function (content) {
                 result_list[i].content = content;
@@ -589,6 +504,9 @@
           });
           return queue;
         })
+        // message_list: the tool messages to send to the model.
+        // usage_totals_list: the LLM usage of the tools which have one (eg. a
+        // sub-agent)
         .push(function () {
           return {
             message_list: result_list.map(function (tool_result) {
@@ -599,7 +517,9 @@
                 content: tool_result.content
               };
             }),
-            result_list: result_list
+            usage_totals_list: result_list.map(function (tool_result) {
+              return tool_result.usage_totals;
+            }).filter(Boolean)
           };
         });
     })

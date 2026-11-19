@@ -75,6 +75,48 @@
   // Usage counting of the agent loop and of spawn_subagent: each LLM call,
   // compaction and sub-agent returns its usage_totals, which the caller adds
   // to its own.
+  // Escape the raw control characters some models write inside JSON
+  // strings (eg. a real newline in a "code" argument), which JSON.parse
+  // rejects. Characters outside strings are whitespace and kept as is.
+  function repairJson(text) {
+    var result = "", in_string = false, i, c;
+    for (i = 0; i < text.length; i += 1) {
+      c = text.charAt(i);
+      if (in_string && c === "\\") {
+        result += c + text.charAt(i + 1);
+        i += 1;
+      } else if (c === "\"") {
+        in_string = !in_string;
+        result += c;
+      } else if (in_string && c < " ") {
+        result += c === "\n" ? "\\n" : c === "\r" ? "\\r" : c === "\t" ? "\\t" :
+            "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4);
+      } else {
+        result += c;
+      }
+    }
+    return result;
+  }
+
+  // Arguments of a tool call, or null if they are not a JSON object even
+  // after repair. The tool is then not run, and the model is told why.
+  function parseToolCallArguments(text) {
+    var args;
+    if (!text || !text.trim()) {
+      return {};
+    }
+    try {
+      args = JSON.parse(text);
+    } catch (ignore) {
+      try {
+        args = JSON.parse(repairJson(text));
+      } catch (ignore2) {
+        return null;
+      }
+    }
+    return (args && typeof args === "object" && !Array.isArray(args)) ? args : null;
+  }
+
   function createUsageTotals() {
     return { call_count: 0, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, cached_tokens: 0,
       duration_ms: 0 };
@@ -362,6 +404,7 @@
   window.ChatToolCommon = {
     proxyFetch: proxyFetch,
     validateArguments: validateArguments,
+    parseToolCallArguments: parseToolCallArguments,
     TEXT_WINDOW_CHARS: TEXT_WINDOW_CHARS,
     TEXT_SEARCH_MAX_MATCHES: TEXT_SEARCH_MAX_MATCHES,
     TEXT_SEARCH_CONTEXT_CHARS: TEXT_SEARCH_CONTEXT_CHARS,

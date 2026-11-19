@@ -69,13 +69,13 @@
         };
       }
 
-      function subagentFinalAnswer(message_list, pending_result) {
+      function subagentFinalAnswer(message_list, pending_tool_round) {
         var final_message_list = message_list,
           stopped_content = "[subagent stopped: exceeded " + max_loop_count + " turns without a final answer]";
         return new RSVP.Queue()
           .push(function () {
-            if (pending_result) {
-              return gadget.runToolCallList(pending_result.tool_calls, message_list, {
+            if (pending_tool_round) {
+              return gadget.runToolCallList(pending_tool_round.tool_calls, message_list, {
                 turn_limit_reached: true
               });
             }
@@ -118,19 +118,21 @@
 
       // retry_count_dict: how many times in a row the LLM request failed,
       // by kind of error (see ChatToolCommon.getRetryName).
-      function subagentLoopCall(loop_count, message_list, pending_result, retry_count_dict) {
+      function subagentLoopCall(loop_count, message_list, pending_tool_round, retry_count_dict) {
 
-        var has_tool_call = Boolean(pending_result && pending_result.tool_calls && pending_result.tool_calls.length);
+        var has_tool_call = Boolean(
+          pending_tool_round && pending_tool_round.tool_calls && pending_tool_round.tool_calls.length
+        );
 
         if (loop_count >= max_loop_count) {
-          return subagentFinalAnswer(message_list, pending_result);
+          return subagentFinalAnswer(message_list, pending_tool_round);
         }
 
         if (has_tool_call) {
           queue_loop
             .push(function () {
-              return gadget.runToolCallList(pending_result.tool_calls, message_list, {
-                finish_reason: pending_result.finish_reason,
+              return gadget.runToolCallList(pending_tool_round.tool_calls, message_list, {
+                finish_reason: pending_tool_round.finish_reason,
                 excluded_tool_name_list: SUBAGENT_EXCLUDED_TOOL_NAME_LIST
               });
             })
@@ -179,7 +181,7 @@
               return subagentLoopCall(
                 loop_count + 1,
                 message_list.concat([result.message]),
-                result
+                {tool_calls: result.tool_calls, finish_reason: result.finish_reason}
               );
             }
             if (!result.content) {

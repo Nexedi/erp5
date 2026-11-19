@@ -111,7 +111,6 @@
                         <value>
                           <list>
                             <persistent> <bytes encoding="base64">AAAAAAAAAAI=</bytes> </persistent>
-                            <persistent> <bytes encoding="base64">AAAAAAAAAAM=</bytes> </persistent>
                           </list>
                         </value>
                     </item>
@@ -141,24 +140,13 @@
                       <persistent> <bytes encoding="base64">AAAAAAAAAAI=</bytes> </persistent>
                     </value>
                 </item>
-                <item>
-                    <key>
-                      <tuple>
-                        <int>99</int>
-                        <string>ERP5 Web Section/sandbox</string>
-                      </tuple>
-                    </key>
-                    <value>
-                      <persistent> <bytes encoding="base64">AAAAAAAAAAM=</bytes> </persistent>
-                    </value>
-                </item>
               </dictionary>
             </value>
         </item>
         <item>
             <key> <string>_identity_criterion</string> </key>
             <value>
-              <persistent> <bytes encoding="base64">AAAAAAAAAAQ=</bytes> </persistent>
+              <persistent> <bytes encoding="base64">AAAAAAAAAAM=</bytes> </persistent>
             </value>
         </item>
         <item>
@@ -191,7 +179,7 @@
         <item>
             <key> <string>_range_criterion</string> </key>
             <value>
-              <persistent> <bytes encoding="base64">AAAAAAAAAAU=</bytes> </persistent>
+              <persistent> <bytes encoding="base64">AAAAAAAAAAQ=</bytes> </persistent>
             </value>
         </item>
         <item>
@@ -287,14 +275,6 @@
   </record>
   <record id="3" aka="AAAAAAAAAAM=">
     <pickle>
-      <global name="WebSectionTraversalHook" module="Products.ERP5.Document.WebSection"/>
-    </pickle>
-    <pickle>
-      <dictionary/>
-    </pickle>
-  </record>
-  <record id="4" aka="AAAAAAAAAAQ=">
-    <pickle>
       <global name="PersistentMapping" module="Persistence.mapping"/>
     </pickle>
     <pickle>
@@ -308,7 +288,7 @@
       </dictionary>
     </pickle>
   </record>
-  <record id="5" aka="AAAAAAAAAAU=">
+  <record id="4" aka="AAAAAAAAAAQ=">
     <pickle>
       <global name="PersistentMapping" module="Persistence.mapping"/>
     </pickle>

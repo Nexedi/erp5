@@ -114,7 +114,7 @@
   <td></td>
 </tr>
 <!-- In the history sent with the next question, the HTML is cut, and the
-     model reads it with read_tool_output. -->
+     model reads it with read_cache. -->
 <tr>
   <td>waitForEval</td>
   <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the visualisation history test');return cm.getValue();})()</td>
@@ -147,7 +147,7 @@
 </tr>
 <tr>
   <td>waitForElementPresent</td>
-  <td>xpath=(//li[contains(@class,'post-answer')])[last()]//div[@class='post-markdown'][contains(., 'read_tool_output found:') and contains(., 'circle cx')]</td>
+  <td>xpath=(//li[contains(@class,'post-answer')])[last()]//div[@class='post-markdown'][contains(., 'read_cache found:') and contains(., 'circle cx')]</td>
   <td></td>
 </tr>
 <!-- A chart, from an ECharts option: rendered in an iframe of the

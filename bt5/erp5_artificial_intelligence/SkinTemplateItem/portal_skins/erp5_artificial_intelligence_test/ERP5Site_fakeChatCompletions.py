@@ -288,19 +288,19 @@ def reply_to_tool_result():
     time.sleep(5)
     return [text_chunk('Finished stalling.')]
 
-  # testOfficeJSHarnessAIReadToolOutputTool.zpt: the big result must come back
-  # cut, without the needle, with an output_id to read the rest.
+  # testOfficeJSHarnessAIReadCacheTool.zpt: the big result must come back
+  # cut, without the needle, with a cache_id to read the rest.
   if is_call(previous, 'run_javascript', 'READ-OUTPUT-START'):
-    output_id_match = re.search(r'output_id "(output_[0-9]+)"', last_content)
-    if (last_content.startswith('[Output too large') and output_id_match
+    cache_id_match = re.search(r'cache_id "(output_[0-9]+)"', last_content)
+    if (last_content.startswith('[Output too large') and cache_id_match
         and READ_OUTPUT_NEEDLE not in last_content):
-      return [tool_call_chunk('read_tool_output', {
-          'output_id': output_id_match.group(1),
+      return [tool_call_chunk('read_cache', {
+          'cache_id': cache_id_match.group(1),
           'pattern': READ_OUTPUT_NEEDLE,
       })]
-    return [text_chunk('read_tool_output test failed: the tool output was not cut.')]
-  if last_message.get('name') == 'read_tool_output':
-    return [text_chunk('read_tool_output found: %s' % last_content)]
+    return [text_chunk('read_cache test failed: the tool output was not cut.')]
+  if last_message.get('name') == 'read_cache':
+    return [text_chunk('read_cache found: %s' % last_content)]
 
   # Any other tool: echo its result as the final answer.
   return [text_chunk('Tool result: %s' % last_content)]
@@ -435,16 +435,16 @@ def reply_to_user_message():
   # the body to 765px, and a meta refresh to another site: none of them must
   # run. And an image of the application, which must not load.
   # testOfficeJSHarnessAIVisualisationTool.zpt: in the history, the HTML of the
-  # visualisation call of the earlier answer must be cut, with an output_id to
-  # read it with read_tool_output.
+  # visualisation call of the earlier answer must be cut, with a cache_id to
+  # read it with read_cache.
   if 'visualisation history test' in text:
     for message in message_list:
       if first_tool_call(message)[0] == 'visualisation':
         html = json.loads(first_tool_call(message)[1]).get('html') or ''
-        output_id_match = re.search(r'output_id "(argument_[0-9]+)"', html)
-        if output_id_match and 'padding ' * 150 not in html:
-          return [tool_call_chunk('read_tool_output', {
-              'output_id': output_id_match.group(1),
+        cache_id_match = re.search(r'cache_id "(argument_[0-9]+)"', html)
+        if cache_id_match and 'padding ' * 150 not in html:
+          return [tool_call_chunk('read_cache', {
+              'cache_id': cache_id_match.group(1),
               'pattern': 'circle cx',
           })]
     return [text_chunk('visualisation history test failed: the html was not cut.')]
@@ -496,9 +496,9 @@ def reply_to_user_message():
       return [text_chunk('The MCP tool was not sent to the model.')]
     return [tool_call_chunk(mcp_tool_name, {'text': 'hello mcp'} if is_echo else {})]
 
-  # testOfficeJSHarnessAIReadToolOutputTool.zpt: ~60000 chars, more than the
+  # testOfficeJSHarnessAIReadCacheTool.zpt: ~60000 chars, more than the
   # client's tool output limit, with the needle in the middle.
-  if 'read_tool_output tool test' in text:
+  if 'read_cache tool test' in text:
     return [tool_call_chunk('run_javascript', {
         'code': 'return "READ-OUTPUT-START " + "a".repeat(30000) + " %s " + '
                 '"b".repeat(30000) + " READ-OUTPUT-END";' % READ_OUTPUT_NEEDLE})]
