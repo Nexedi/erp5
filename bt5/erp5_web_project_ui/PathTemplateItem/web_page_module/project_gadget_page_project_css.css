@@ -35,6 +35,26 @@ div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-project-
   margin-top: 10px;
 }
 
+div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-news-list .news-box {
+  flex-basis: 100%;
+  margin-right: 0;
+  padding: 5px;
+  padding-left: 15px;
+}
+
+div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-news-list .news-title {
+  font-weight: bold;
+  margin-bottom: 5px;
+}
+
+div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-news-list .news-line {
+  padding: 2px 0;
+}
+
+div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-news-list .news-info {
+  color: #888;
+}
+
 div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .empty-state-message {
   color: #888;
   font-size: 1.1em;
