@@ -561,6 +561,25 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertEqual('Bug content-or-title was Open', line.getTitle())
     self.assertEqual(line.getTitle(), line.BugLine_getContentOrTitle())
 
+  def test_front_page_news_lists_forum_posts_and_sent_bug_lines(self):
+    """The front page News: latest forum posts and sent bug messages, newest
+    first, each titled by its thread or bug; draft bug messages are left out."""
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.contentValues(portal_type='Discussion Post')
+    bug = self.portal.bug_module.newContent(portal_type='Bug', title='news bug')
+    sent_line = bug.newContent(portal_type='Bug Line', title='sent')
+    sent_line.start()
+    draft_line = bug.newContent(portal_type='Bug Line', title='draft')
+    self.tic()
+    news_list = json.loads(
+      self.portal.web_site_module.project_management.ERP5Site_getProjectNewsList())
+    self.assertEqual(
+      [('Bug', 'news bug', sent_line.getRelativeUrl()),
+       ('Forum', thread.getTitle(), post.getRelativeUrl())],
+      [(x['type'], x['title'], x['relative_url']) for x in news_list[:2]])
+    self.assertNotIn(draft_line.getRelativeUrl(),
+                     [x['relative_url'] for x in news_list])
+
   def test_bug_line_title_fallback_is_html_escaped(self):
     bug = self.portal.bug_module.newContent(portal_type='Bug')
     line = bug.newContent(portal_type='Bug Line', title='a <b> c')
