@@ -313,6 +313,11 @@
   <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_header.html']//a[@data-i18n='Discussion Thread: Thread 1']</td>
   <td></td>
 </tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//label[@for='my_posts' and text()='Thread 1']</td>
+  <td></td>
+</tr>
 <!-- The thread was reached from a listbox row, ie without any view parameter,
      so the panel must highlight the default view entry -->
 <tr>

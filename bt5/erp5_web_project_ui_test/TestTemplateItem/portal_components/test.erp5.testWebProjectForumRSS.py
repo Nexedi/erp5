@@ -715,12 +715,13 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertIn('("post_link", True)',
                   post_field.get_tales('renderjs_extra')._text)
 
-  def test_thread_view_shows_its_title_read_only(self):
-    """The thread title is shown as text above the posts, easy to copy."""
-    form = self.portal.portal_skins.erp5_discussion.DiscussionThread_viewPostList
-    self.assertEqual(['my_title'],
+  def test_thread_view_shows_its_title_as_the_posts_label(self):
+    """The thread title is the label of the posts, shown as text above them."""
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    form = thread.DiscussionThread_viewPostList
+    self.assertEqual(['my_posts'],
                      [field.getId() for field in form.get_fields_in_group('center')])
-    self.assertFalse(form.my_title.get_value('editable'))
+    self.assertEqual('rss-feed-thread', form.my_posts.get_value('title'))
 
   def test_bug_module_list_filter_offers_project_once(self):
     """The search panel lists search columns then domains: a source_project
