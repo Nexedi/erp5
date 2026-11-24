@@ -70,8 +70,12 @@
         text: "Previous"
       },
       next_dict = {
-        class: "ui-btn ui-icon-angle-right ui-btn-icon-right responsive ui-last-child",
+        class: "ui-btn ui-icon-angle-right ui-btn-icon-right responsive",
         text: "Next"
+      },
+      last_dict = {
+        class: "ui-btn ui-icon-angle-double-right ui-btn-icon-right responsive ui-last-child",
+        text: "Last"
       };
 
     if (url_list.length === 0) {
@@ -103,11 +107,18 @@
       next_dict.class += disabled_suffix;
     }
 
+    if ((gadget.state.lines < count) && (url_list[3] !== undefined)) {
+      last_dict.href = url_list[3];
+    } else {
+      last_dict.class += disabled_suffix;
+    }
+
     // Set the pagination elements
     domsugar(gadget.element.querySelector(':scope > nav'), [
       domsugar('a', first_dict),
       domsugar('a', previous_dict),
       domsugar('a', next_dict),
+      domsugar('a', last_dict),
       domsugar('span', span_dict)
     ]);
 
@@ -185,6 +196,8 @@
         first_param,
         prev_param,
         next_param,
+        last_param,
+        pagination_command_list,
         pagination_key;
 
       if (!gadget.state.query_string) {
@@ -216,6 +229,19 @@
         next_param = {};
         next_param[pagination_key] = gadget.state.begin_from + gadget.state.lines;
         next_param.last_post = undefined;
+        pagination_command_list = [
+          {command: 'change', options: first_param},
+          {command: 'change', options: prev_param},
+          {command: 'change', options: next_param}
+        ];
+        if (gadget.state.post_count !== undefined) {
+          last_param = {};
+          last_param[pagination_key] = (Math.max(1, Math.ceil(
+            gadget.state.post_count / gadget.state.lines
+          )) - 1) * gadget.state.lines || undefined;
+          last_param.last_post = undefined;
+          pagination_command_list.push({command: 'change', options: last_param});
+        }
         return new RSVP.Queue(RSVP.hash({
           viewer_list: RSVP.all(allDocs_result.data.rows.map(function (entry, i) {
             if (i === gadget.state.lines) {
@@ -231,11 +257,7 @@
                   });
               });
           })),
-          url_list: gadget.getUrlForList([
-            {command: 'change', options: first_param},
-            {command: 'change', options: prev_param},
-            {command: 'change', options: next_param}
-          ]),
+          url_list: gadget.getUrlForList(pagination_command_list),
           // Same link as a listbox line, so the post page can browse its siblings
           post_url_list: gadget.state.post_link ? gadget.getUrlForList(
             allDocs_result.data.rows.map(function (entry, i) {
