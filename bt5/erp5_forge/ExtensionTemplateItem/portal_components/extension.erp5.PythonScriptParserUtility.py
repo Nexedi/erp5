@@ -1,69 +1,54 @@
-# TODO: this module is not tested and has not been ported to python3, it's not
-# clear if this is still useful so disable pylint errors:
-#
-# pylint:disable=import-error
-import compiler
-import compiler.ast
-import compiler.visitor
+import ast
+import os
+import os.path
+
+import Products.ERP5
 
 
-class Visitor(compiler.visitor.ASTVisitor):
+class Visitor(ast.NodeVisitor):
 
   def __init__(self, func_name):
+    super(Visitor, self).__init__()
     self.func_name = func_name
-    compiler.visitor.ASTVisitor.__init__(self)
     self.result = []
 
-  def visitCallFunc(self, node, *args):
-    if ((isinstance(node.node, compiler.ast.Name) and
-         node.node.name==self.func_name)
-        or
-        (isinstance(node.node, compiler.ast.Getattr) and
-         node.node.attrname==self.func_name)
-        ):
-      arg = node.args[0]
-      value = None
-      if isinstance(arg, compiler.ast.Const):
-        value = arg.value
-      elif isinstance(arg, compiler.ast.Add):
-        value = concatenate_add_const_value(arg)
-      if value is not None:
-        self.result.append(value)
-    for child_node in node.args:
-      self.preorder(child_node, self)
+  def visit_Call(self, node):
+    func = node.func
+    if ((isinstance(func, ast.Name) and func.id == self.func_name) or
+        (isinstance(func, ast.Attribute) and func.attr == self.func_name)):
+      if node.args:
+        value = concatenate_add_const_value(node.args[0])
+        if value is not None:
+          self.result.append(value)
+    # Visit nested calls (in the function expression and in all arguments)
+    self.generic_visit(node)
 
 
 def concatenate_add_const_value(node):
-  def iterate(nodes):
-    if not nodes:
-      return ''
-    node = nodes[0]
-    if isinstance(node, compiler.ast.Const):
-      return node.value + iterate(nodes[1:])
-    elif isinstance(node, compiler.ast.Add):
-      if getattr(node, 'nodes', None):
-        children_nodes = node.nodes
-      else:
-        children_nodes = (node.left, node.right)
-      return iterate(children_nodes)+iterate(nodes[1:])
-    elif isinstance(node, compiler.ast.Mod):
-      # we can't handle Mod node statically.
-      pass
-  return iterate((node,))
+  """Return the string built from constants joined with `+`, or None if the
+  expression can't be resolved statically (variables, `%` formatting, ...)."""
+  if isinstance(node, ast.Constant):
+    return node.value if isinstance(node.value, str) else None
+  if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+    left = concatenate_add_const_value(node.left)
+    right = concatenate_add_const_value(node.right)
+    if left is None or right is None:
+      return None
+    return left + right
+  # Anything else (including ast.Mod) can't be handled statically.
+  return None
 
 
 def getFunctionFirstArgumentValue(func_name, source):
-  ast = compiler.parse(source)
+  tree = ast.parse(source)
   visitor = Visitor(func_name)
-  compiler.walk(ast, visitor)
+  visitor.visit(tree)
   return visitor.result
 
 
 #
 # Collect translation message from products
 #
-import os.path
-import Products.ERP5
 def findMessageListFromPythonInProduct(function_name_list):
   product_dir = os.path.dirname(Products.ERP5.__path__[0])
   erp5_product_list = ('CMFActivity', 'CMFCategory',
@@ -74,17 +59,24 @@ def findMessageListFromPythonInProduct(function_name_list):
                        'ZMySQLDA', 'ZSQLCatalog',
                        )
   result = []
+
   def findStaticMessage(file_path):
-    source = open(file_path).read()
+    with open(file_path, encoding='utf-8') as f:
+      source = f.read()
     for func_name in function_name_list:
-      call_func_name = '%s(' % func_name
-      if call_func_name in source:
-        for m in getFunctionFirstArgumentValue(func_name, source):
+      if '%s(' % func_name in source:
+        try:
+          message_list = getFunctionFirstArgumentValue(func_name, source)
+        except SyntaxError:
+          # e.g. leftover Python 2 only files
+          continue
+        for m in message_list:
           result.append((m, file_path))
-  def visit(arg, dirname, filename_list):
-    for filename in filename_list:
-      if filename.endswith('.py'):
-        findStaticMessage(os.path.join(dirname, filename))
+
   for product_name in erp5_product_list:
-    os.path.walk(os.path.join(product_dir, product_name), visit, None)
+    for dirname, _, filename_list in os.walk(
+        os.path.join(product_dir, product_name)):
+      for filename in filename_list:
+        if filename.endswith('.py'):
+          findStaticMessage(os.path.join(dirname, filename))
   return result
