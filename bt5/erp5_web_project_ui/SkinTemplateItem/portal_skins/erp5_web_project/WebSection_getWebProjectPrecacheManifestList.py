@@ -12,7 +12,9 @@ url_list = [
   'gadget_erp5_page_project_page.html',
   'gadget_erp5_page_project_page.js',
   'gadget_project_rss_link.html',
-  'gadget_project_rss_link.js'
+  'gadget_project_rss_link.js',
+  'gadget_project_news_reader.html',
+  'gadget_project_news_reader.js'
 ]
 
 return url_list

@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <!--
+      data-i18n=News
+      data-i18n=News RSS feed
+    -->
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Project front page gadget</title>
@@ -13,6 +17,13 @@
 
   <body>
     <div id="js-spinner" class="ui-icon-spinner ui-btn-icon-notext loader"></div>
+    <div class="front-news">
+      <div class="front-news-title">News</div>
+      <div data-gadget-url="gadget_project_rss_link.html" data-gadget-scope="news_rss_link"></div>
+      <div class="front-news-list">
+        <div data-gadget-url="gadget_project_news_reader.html" data-gadget-scope="news_reader"></div>
+      </div>
+    </div>
     <div class="front-project-list">
       <ul id="js-project-list">
       </ul>

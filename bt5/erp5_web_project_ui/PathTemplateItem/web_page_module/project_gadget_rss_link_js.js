@@ -13,13 +13,13 @@
     BUTTON_CLASS = "ui-btn-icon-left",
     RSS_URL_SCRIPT = "DiscussionForum_getRssAccessUrlAsJSON";
 
-  function getTranslationDict(gadget) {
-    return gadget.getTranslationList(LABEL_LIST)
+  function getTranslationDict(gadget, label_list) {
+    return gadget.getTranslationList(label_list)
       .push(function (translation_list) {
         var i,
           translation_dict = {};
-        for (i = 0; i < LABEL_LIST.length; i += 1) {
-          translation_dict[LABEL_LIST[i]] = translation_list[i];
+        for (i = 0; i < label_list.length; i += 1) {
+          translation_dict[label_list[i]] = translation_list[i];
         }
         return translation_dict;
       });
@@ -67,13 +67,15 @@
     .declareAcquiredMethod("jio_getAttachment", "jio_getAttachment")
 
     .declareMethod('render', function (options) {
-      var gadget = this;
-      return getTranslationDict(gadget)
+      var gadget = this,
+        generate_label = options.generate_label || GENERATE_LABEL;
+      return getTranslationDict(gadget, LABEL_LIST.concat([generate_label]))
         .push(function (translation_dict) {
           return gadget.changeState({
             rss_url: options.rss_url || "",
             jio_key: options.jio_key || "",
             url_script: options.url_script || RSS_URL_SCRIPT,
+            generate_label: translation_dict[generate_label],
             status: "",
             translation_dict: translation_dict
           });
@@ -93,7 +95,7 @@
       if (!gadget.state.rss_url) {
         field_element.hidden = true;
         button.className = BUTTON_CLASS + " ui-icon-rss";
-        button.textContent = translation_dict[GENERATE_LABEL];
+        button.textContent = gadget.state.generate_label;
         return;
       }
       field_element.hidden = false;
