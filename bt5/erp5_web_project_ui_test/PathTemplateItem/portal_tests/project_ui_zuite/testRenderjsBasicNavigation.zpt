@@ -89,6 +89,17 @@
  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Logout' and contains(@href, '#!display') and contains(@href, 'n.page=logout')]</td>
   <td></td>
 </tr>
+<!-- News on the front page: RSS link and reader -->
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@class='front-news']//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_project_rss_link.html']//button[text()='News RSS feed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@class='front-news-list']//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_project_news_reader.html']/*[self::p or self::section]</td>
+  <td></td>
+</tr>
 <!-- Check project present -->
 <tr>
   <td>assertElementPresent</td>
