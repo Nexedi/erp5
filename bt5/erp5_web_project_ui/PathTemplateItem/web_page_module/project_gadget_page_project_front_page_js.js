@@ -27,6 +27,7 @@
     PROJECT_PAGE_LABEL = "Project Page",
     EMPTY_LIST_LABEL = "No projects yet.",
     PAGE_TITLE = "Project Management",
+    NEWS_LABEL = "News",
     PORTAL_TITLE_DICT = {"Task": "Tasks",
                          "Test Result" : "Test Results",
                          "Bug" : "Bugs",
@@ -35,7 +36,8 @@
     TRANSLATABLE_STRING_LIST = ["Tasks", "Test Results", "Bugs", "Milestones",
                                 "Task Reports", SUPERVISOR_FIELD_TITLE,
                                 PROJECT_PAGE_LABEL, EMPTY_LIST_LABEL,
-                                OUTDATED_LABEL, FAILED_LABEL, PAGE_TITLE];
+                                OUTDATED_LABEL, FAILED_LABEL, PAGE_TITLE,
+                                NEWS_LABEL, "Forum", "Bug"];
 
   function getLimitDate(day_count) {
     //JIO query date format: "yyyy-mm-dd hh:mm:ss"
@@ -513,6 +515,40 @@
       });
   }
 
+  function renderNewsList(gadget, news_list) {
+    var translation_dict = gadget.state.translation_dict;
+    if (news_list.length === 0) {
+      return;
+    }
+    return new RSVP.Queue()
+      .push(function () {
+        return gadget.getUrlForList(news_list.map(function (news) {
+          return {
+            command: 'push_history',
+            options: {jio_key: news.relative_url, page: 'form', view: 'view'}
+          };
+        }));
+      })
+      .push(function (url_list) {
+        var line_list = news_list.map(function (news, i) {
+          var info = [news.author, new Date(news.date).toLocaleString()]
+            .filter(Boolean).join(', ');
+          return domsugar('div', { class: "news-line" }, [
+            domsugar('span', { class: "news-type" },
+                     ['[' + translation_dict[news.type] + '] ']),
+            domsugar('a', { href: url_list[i] }, [news.title]),
+            domsugar('span', { class: "news-info" }, [' - ' + info])
+          ]);
+        });
+        gadget.element.querySelector(".news-list").appendChild(
+          domsugar('li', { class: "news-box" }, [
+            domsugar('div', { class: "news-title" },
+                     [translation_dict[NEWS_LABEL]])
+          ].concat(line_list))
+        );
+      });
+  }
+
   rJS(window)
 
     /////////////////////////////////////////////////////////////////
@@ -555,6 +591,7 @@
           gadget.detachRenderProjectDocumentInfo();
           gadget.detachRenderOutdatedDocumentInfo();
           gadget.detachRenderTestResultInfo();
+          gadget.detachRenderNewsInfo();
         });
     })
 
@@ -594,6 +631,20 @@
                                 parseInt(project_test_status_dict[project_id].failures, RADIX));
             }
           }
+        });
+    })
+
+    .declareJob("detachRenderNewsInfo", function () {
+      var gadget = this;
+      return new RSVP.Queue()
+        .push(function () {
+          return jIO.util.ajax({
+            type: "GET",
+            url: new URL('./ERP5Site_getProjectNewsList', window.location.href)
+          });
+        })
+        .push(function (result) {
+          return renderNewsList(gadget, JSON.parse(result.target.response));
         });
     })
 
