@@ -561,24 +561,99 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertEqual('Bug content-or-title was Open', line.getTitle())
     self.assertEqual(line.getTitle(), line.BugLine_getContentOrTitle())
 
-  def test_front_page_news_lists_forum_posts_and_sent_bug_lines(self):
-    """The front page News: latest forum posts and sent bug messages, newest
-    first, each titled by its thread or bug; draft bug messages are left out."""
-    _, thread = self._createForumThreadWithPosts(n_posts=1)
-    post, = thread.contentValues(portal_type='Discussion Post')
+  def _getNewsSection(self):
+    return self.portal.web_site_module.project_management.news
+
+  def _createBugWithSentAndDraftLine(self):
     bug = self.portal.bug_module.newContent(portal_type='Bug', title='news bug')
     sent_line = bug.newContent(portal_type='Bug Line', title='sent')
     sent_line.start()
     draft_line = bug.newContent(portal_type='Bug Line', title='draft')
     self.tic()
-    news_list = json.loads(
-      self.portal.web_site_module.project_management.ERP5Site_getProjectNewsList())
+    return bug, sent_line, draft_line
+
+  def test_news_list_has_forum_posts_and_sent_bug_lines_newest_first(self):
+    """News rows: forum posts and sent bug messages, newest first, each titled
+    by its thread or bug; draft bug messages are left out."""
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.contentValues(portal_type='Discussion Post')
+    _, sent_line, draft_line = self._createBugWithSentAndDraftLine()
+    row_list = self._getNewsSection().WebSection_getNewsList()
     self.assertEqual(
-      [('Bug', 'news bug', sent_line.getRelativeUrl()),
-       ('Forum', thread.getTitle(), post.getRelativeUrl())],
-      [(x['type'], x['title'], x['relative_url']) for x in news_list[:2]])
-    self.assertNotIn(draft_line.getRelativeUrl(),
-                     [x['relative_url'] for x in news_list])
+      [('[Bug] news bug', sent_line.getRelativeUrl()),
+       ('[Forum] %s' % thread.getTitle(), post.getRelativeUrl())],
+      [(x.title, x.guid) for x in row_list[:2]])
+    self.assertNotIn(draft_line.getRelativeUrl(), [x.guid for x in row_list])
+
+  def test_news_post_link_opens_the_post_position(self):
+    """A forum post opens its thread at the page of the post, the same link
+    as the forum feed."""
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.contentValues(portal_type='Discussion Post')
+    row, = [x for x in self._getNewsSection().WebSection_getNewsList()
+            if x.guid == post.getRelativeUrl()]
+    self.assertEqual(post.DiscussionPost_getRSSItemUrl(), row.link)
+    self.assertIn('n.jio_key=%s&' % thread.getRelativeUrl(), row.link)
+
+  def test_news_bug_line_link_opens_the_last_page_of_its_bug(self):
+    """A bug message opens its bug on the last page of the messages reader:
+    last_post is the number of bug lines, drafts included, like post_count."""
+    bug, sent_line, _ = self._createBugWithSentAndDraftLine()
+    row, = [x for x in self._getNewsSection().WebSection_getNewsList()
+            if x.guid == sent_line.getRelativeUrl()]
+    self.assertIn('#!push_history_stored_state', row.link)
+    self.assertIn('p.jio_key=bug_module&', row.link)
+    self.assertIn('n.jio_key=%s&' % bug.getRelativeUrl(), row.link)
+    self.assertTrue(row.link.endswith('n.last_post=2'), row.link)
+
+  def test_news_rss_feed_renders_the_news_rows(self):
+    """The RSS form renders each row as an item; the reader groups items by
+    the n.jio_key of their link."""
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    bug, sent_line, _ = self._createBugWithSentAndDraftLine()
+    doc = parseString(self._getNewsSection().WebSection_viewNewsListAsRSS())
+    item_list = doc.getElementsByTagName('item')
+    self.assertEqual(['[Bug] news bug', '[Forum] %s' % thread.getTitle()],
+                     [getSubnodeContent(x, 'title') for x in item_list])
+    self.assertIn('n.jio_key=%s&' % bug.getRelativeUrl(),
+                  getSubnodeContent(item_list[0], 'link'))
+    self.assertEqual(sent_line.getRelativeUrl(),
+                     getSubnodeContent(item_list[0], 'guid'))
+
+  def test_news_section_is_wired_to_the_front_page(self):
+    """The front page names the news section twice: by jio_key for the RSS
+    link gadget (hateoas call) and by path under the web site for the reader.
+    A rename on either side empties the News box with no server-side error."""
+    section = self._getNewsSection()
+    self.assertEqual('Web Section', section.getPortalType())
+    self.assertEqual('web_site_module/project_management/news',
+                     section.getRelativeUrl())
+    web_site = self.portal.web_site_module.project_management
+    front_page_js = web_site.getDocumentValue(
+      'gadget_erp5_page_project_front_page.js').getTextContent()
+    for text in ('"%s"' % section.getRelativeUrl(),
+                 '"./%s/WebSection_viewNewsListAsRSS?portal_skin=RSS"'
+                 % section.getId(),
+                 '"WebSection_getNewsRssAccessUrlAsJSON"'):
+      self.assertIn(text, front_page_js)
+    front_page_html = web_site.getDocumentValue(
+      'gadget_erp5_page_project_front_page.html').getTextContent()
+    for gadget_url in ('gadget_project_rss_link.html',
+                       'gadget_project_news_reader.html'):
+      self.assertIn('data-gadget-url="%s"' % gadget_url, front_page_html)
+
+  def test_news_rss_url_endpoint_answers_json(self):
+    result = json.loads(
+      self._getNewsSection().WebSection_getNewsRssAccessUrlAsJSON())
+    self.assertIn('news/WebSection_viewNewsListAsRSS?', result['rss_url'])
+
+  def test_news_reader_gadget_is_served_and_precached(self):
+    web_site = self.portal.web_site_module.project_management
+    url_list = self.portal.WebSection_getWebProjectPrecacheManifestList()
+    for reference in ('gadget_project_news_reader.html',
+                      'gadget_project_news_reader.js'):
+      self.assertNotEqual(None, web_site.getDocumentValue(reference), reference)
+      self.assertIn(reference, url_list)
 
   def test_bug_line_title_fallback_is_html_escaped(self):
     bug = self.portal.bug_module.newContent(portal_type='Bug')
@@ -765,6 +840,27 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
                      form.listbox.get_value('list_method').getMethodName())
     self.assertEqual(['File', 'Image'],
                      [x[0] for x in form.listbox.get_value('portal_types')])
+
+  def test_post_app_view_lists_its_viewable_attachments_above_its_text(self):
+    """The posts reader shows the attachments of a post (its successors); its
+    page lists them too, without the ones the user cannot view."""
+    action, = [x for x in self.portal.portal_types['Discussion Post']
+                                   .getActionInformationList()
+               if x.getReference() == 'project_view']
+    self.assertIn('DiscussionPost_viewProject', action.getActionText())
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.contentValues(portal_type='Discussion Post')
+    shown, hidden = [
+      self.portal.document_module.newContent(portal_type='File', title=title)
+      for title in ('shown', 'hidden')]
+    hidden.manage_permission('View', [], 0)
+    post.setSuccessorValueList([shown, hidden])
+    self.assertEqual([shown], post.DiscussionPost_getAttachmentValueList())
+    form = self.portal.portal_skins.erp5_web_project.DiscussionPost_viewProject
+    self.assertEqual(['listbox', 'my_text_content'],
+                     [field.getId() for field in form.get_fields_in_group('bottom')])
+    self.assertEqual('DiscussionPost_getAttachmentValueList',
+                     form.listbox.get_value('list_method').getMethodName())
 
   def test_project_jio_actions_are_registered(self):
     """App-only dialogs live in the project_jio_action category, which only
