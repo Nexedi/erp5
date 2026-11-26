@@ -841,6 +841,27 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertEqual(['File', 'Image'],
                      [x[0] for x in form.listbox.get_value('portal_types')])
 
+  def test_post_app_view_lists_its_viewable_attachments_above_its_text(self):
+    """The posts reader shows the attachments of a post (its successors); its
+    page lists them too, without the ones the user cannot view."""
+    action, = [x for x in self.portal.portal_types['Discussion Post']
+                                   .getActionInformationList()
+               if x.getReference() == 'project_view']
+    self.assertIn('DiscussionPost_viewProject', action.getActionText())
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.contentValues(portal_type='Discussion Post')
+    shown, hidden = [
+      self.portal.document_module.newContent(portal_type='File', title=title)
+      for title in ('shown', 'hidden')]
+    hidden.manage_permission('View', [], 0)
+    post.setSuccessorValueList([shown, hidden])
+    self.assertEqual([shown], post.DiscussionPost_getAttachmentValueList())
+    form = self.portal.portal_skins.erp5_web_project.DiscussionPost_viewProject
+    self.assertEqual(['listbox', 'my_text_content'],
+                     [field.getId() for field in form.get_fields_in_group('bottom')])
+    self.assertEqual('DiscussionPost_getAttachmentValueList',
+                     form.listbox.get_value('list_method').getMethodName())
+
   def test_project_jio_actions_are_registered(self):
     """App-only dialogs live in the project_jio_action category, which only
     Base_filterProjectActions reads: object_jio_action would also show them in
