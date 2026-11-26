@@ -56,7 +56,6 @@
   <td>Hello from the fake HTTP endpoint!</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
 <tr>
   <td>waitForEval</td>
   <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the repairable tool arguments test');return cm.getValue();})()</td>
@@ -92,7 +91,6 @@
   <td>//li[contains(@class, 'post-answer')]//div[@class='post-markdown'][contains(., 'repaired-json-ok')]</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
 <tr>
   <td>waitForEval</td>
   <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the truncated tool call test');return cm.getValue();})()</td>

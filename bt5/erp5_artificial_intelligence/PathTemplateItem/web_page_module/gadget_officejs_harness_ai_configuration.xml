@@ -40,7 +40,7 @@
         </item>
         <item>
             <key> <string>_EtagSupport__etag</string> </key>
-            <value> <string>ts90329693.4184434</string> </value>
+            <value> <string>ts95704866.3999283</string> </value>
         </item>
         <item>
             <key> <string>_Modify_portal_content_Permission</string> </key>
@@ -67,12 +67,12 @@
         </item>
         <item>
             <key> <string>content_md5</string> </key>
-            <value> <string>2f67d0466356df96beaf0425e9f85e0d</string> </value>
+            <value> <string>60960fdd8b92bee21cff429dff3fe392</string> </value>
         </item>
         <item>
             <key> <string>data</string> </key>
             <value> <bytes>CONFIGURATION MANIFEST\n
-# generated on Fri Sep 25 09:48:13 2026\n
+# generated on Thu Nov 26 14:54:26 2026\n
 CACHE:\n
 \n
 hateoas_appcache/definition_view/cG9ydGFsX3R5cGVzL0FydGlmaWNpYWwgVGFzaw==\n
@@ -81,6 +81,12 @@ hateoas_appcache/definition_view/cG9ydGFsX3NraW5zL2VycDVfYXJ0aWZpY2lhbF9pbnRlbGx
 hateoas_appcache/definition_view/cG9ydGFsX3R5cGVzL0FydGlmaWNpYWwgVGFzayBNb2R1bGU=\n
 hateoas_appcache/definition_view/cG9ydGFsX3R5cGVzL0FydGlmaWNpYWwgVGFzayBNb2R1bGUvb2ZmaWNlanNfaGFybmVzc19haV92aWV3\n
 hateoas_appcache/definition_view/cG9ydGFsX3NraW5zL2VycDVfYXJ0aWZpY2lhbF9pbnRlbGxpZ2VuY2UvQXJ0aWZpY2lhbFRhc2tNb2R1bGVfdmlld0Zvck9mZmljZUpTSGFybmVzc0FJ\n
+hateoas_appcache/definition_view/cG9ydGFsX3R5cGVzL1dlYiBTY3JpcHQ=\n
+hateoas_appcache/definition_view/cG9ydGFsX3R5cGVzL1dlYiBTY3JpcHQvb2ZmaWNlanNfaGFybmVzc19haV92aWV3\n
+hateoas_appcache/definition_view/cG9ydGFsX3NraW5zL2VycDVfYXJ0aWZpY2lhbF9pbnRlbGxpZ2VuY2UvV2ViU2NyaXB0X3ZpZXdGb3JPZmZpY2VKU0hhcm5lc3NBSQ==\n
+hateoas_appcache/definition_view/cG9ydGFsX3R5cGVzL1dlYiBQYWdlIE1vZHVsZQ==\n
+hateoas_appcache/definition_view/cG9ydGFsX3R5cGVzL1dlYiBQYWdlIE1vZHVsZS9vZmZpY2Vqc19oYXJuZXNzX2FpX3ZpZXc=\n
+hateoas_appcache/definition_view/cG9ydGFsX3NraW5zL2VycDVfYXJ0aWZpY2lhbF9pbnRlbGxpZ2VuY2UvV2ViUGFnZU1vZHVsZV92aWV3Rm9yT2ZmaWNlSlNIYXJuZXNzQUk=\n
 \n
 NETWORK:\n
 *</bytes> </value>
@@ -90,12 +96,36 @@ NETWORK:\n
             <value> <string>gadget_officejs_harness_ai.configuration</string> </value>
         </item>
         <item>
+            <key> <string>description</string> </key>
+            <value>
+              <none/>
+            </value>
+        </item>
+        <item>
             <key> <string>id</string> </key>
             <value> <string>gadget_officejs_harness_ai_configuration</string> </value>
         </item>
         <item>
+            <key> <string>language</string> </key>
+            <value>
+              <none/>
+            </value>
+        </item>
+        <item>
+            <key> <string>short_title</string> </key>
+            <value>
+              <none/>
+            </value>
+        </item>
+        <item>
             <key> <string>size</string> </key>
-            <value> <int>750</int> </value>
+            <value> <int>1374</int> </value>
+        </item>
+        <item>
+            <key> <string>version</string> </key>
+            <value>
+              <none/>
+            </value>
         </item>
         <item>
             <key> <string>workflow_history</string> </key>
@@ -165,7 +195,7 @@ NETWORK:\n
                           <tuple/>
                           <state>
                             <tuple>
-                              <float>1789567115.845476</float>
+                              <float>1795704926.296652</float>
                               <string>UTC</string>
                             </tuple>
                           </state>

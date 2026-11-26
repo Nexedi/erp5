@@ -239,8 +239,8 @@
 
   // The element to show in the answer for a tool call with its result
   // content, from the getResultDom method of its tool if it has one (eg.
-  // visualisation), or null.
-  function getToolResultDom(tool_call, content, tool_list, displayed) {
+  // visualisation), or null. auto_run: an app runs at once.
+  function getToolResultDom(tool_call, content, tool_list, displayed, auto_run) {
     var tool = findClientTool(tool_call["function"].name, tool_list),
       args;
     if (!tool || !tool.gadget || typeof tool.gadget.getResultDom !== "function") {
@@ -250,7 +250,7 @@
     if (args === null) {
       return null;
     }
-    return tool.gadget.getResultDom(args, content, displayed);
+    return tool.gadget.getResultDom(args, content, displayed, auto_run);
   }
 
   function getNotRunToolResultList(tool_call_list, content) {
@@ -573,7 +573,7 @@
                   result_list[i].cache_id = limited.cache_id;
                   result_list[i].full_content = limited.full_content;
                   if (option_dict.notify_tool_result) {
-                    return new RSVP.Queue(getToolResultDom(tool_call, limited.content, tool_list, result_list[i].displayed))
+                    return new RSVP.Queue(getToolResultDom(tool_call, limited.content, tool_list, result_list[i].displayed, true))
                       .push(function (result_dom) {
                         result_list[i].result_dom = result_dom;
                         return gadget.notifyToolResult(result_list[i]);
@@ -601,7 +601,7 @@
                 result_list[i].cache_id = limited.cache_id;
                 result_list[i].full_content = limited.full_content;
                 if (option_dict.notify_tool_result) {
-                  return new RSVP.Queue(getToolResultDom(tool_call, limited.content, tool_list, result_list[i].displayed))
+                  return new RSVP.Queue(getToolResultDom(tool_call, limited.content, tool_list, result_list[i].displayed, true))
                     .push(function (result_dom) {
                       result_list[i].result_dom = result_dom;
                       return gadget.notifyToolResult(result_list[i]);

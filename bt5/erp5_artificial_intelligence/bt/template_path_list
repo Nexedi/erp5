@@ -6,6 +6,8 @@ portal_tests/officejs_harness_ai_ui_zuite
 portal_tests/officejs_harness_ai_ui_zuite/**
 portal_types/Artificial Task Module/officejs_harness_ai_view
 portal_types/Artificial Task/officejs_harness_ai_view
+portal_types/Web Page Module/officejs_harness_ai_view
+portal_types/Web Script/officejs_harness_ai_view
 web_page_module/echarts6_min_js
 web_page_module/gadget_chat_*
 web_page_module/gadget_erp5_harness_ai_*

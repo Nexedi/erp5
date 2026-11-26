@@ -20,3 +20,15 @@
   border-radius: 6px;
   background: #fff;
 }
+
+.post-visualisation-app-button {
+  margin: 0 0 0.5em 0;
+  padding: 0.55em 1em;
+  font-size: 0.95em;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #0E81C2;
+  border-radius: 6px;
+  background: #fff;
+  color: #0E81C2;
+}

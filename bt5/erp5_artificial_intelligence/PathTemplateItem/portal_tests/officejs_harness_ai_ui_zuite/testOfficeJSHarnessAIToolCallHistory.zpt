@@ -52,7 +52,6 @@
   <td>//li[contains(@class, 'post-question')][contains(., 'Please start the tool history test')]/following-sibling::li[1][contains(@class, 'post-answer')]//div[@class='post-markdown'][contains(., 'Hello from the fake HTTP endpoint!')]</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
 <!-- A tool call cancelled while it runs: no result is stored for it -->
 <tr>
   <td>waitForEval</td>
@@ -94,7 +93,6 @@
   <td>//li[contains(@class, 'post-question')][contains(., 'Please run the slow tool history step')]/following-sibling::li[1][contains(@class, 'post-answer')]//div[contains(@class, 'post-tool-entry')][contains(., 'Note: cancelled')]</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
 <!-- The next request replays both tool calls: the first with its result, the cancelled one with a "Not run" result -->
 <tr>
   <td>waitForEval</td>

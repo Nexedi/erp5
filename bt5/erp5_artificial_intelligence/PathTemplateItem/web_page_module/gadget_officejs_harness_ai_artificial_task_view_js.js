@@ -377,10 +377,12 @@
       var gadget = this;
       return gadget.jio_allDocs({
         query: new SimpleQuery({key: "portal_type", type: "simple", value: "Web Script"}),
-        select_list: ["reference", "text_content"]
+        select_list: ["reference", "text_content", "enabled"]
       })
         .push(function (result) {
-          return (result.data.rows || []).map(function (row) {
+          return (result.data.rows || []).filter(function (row) {
+            return row.value.enabled !== false;
+          }).map(function (row) {
             var data = {};
             try {
               data = JSON.parse(row.value.text_content || "{}");
@@ -392,6 +394,9 @@
               code: data.code,
               libraries: data.libraries
             };
+          }).filter(function (spec) {
+            return (/^[a-zA-Z0-9_\-]{1,64}$/).test(spec.name || "") && typeof spec.code === "string" &&
+              Boolean(spec.code.trim());
           });
         });
     })
@@ -402,13 +407,14 @@
         portal_type: 'Web Script',
         reference: spec.name,
         title: spec.name,
+        enabled: true,
         date: new Date().toISOString(),
         text_content: JSON.stringify({
           description: spec.description,
           parameters: spec.parameters,
           code: spec.code,
           libraries: spec.libraries
-        })
+        }, null, 2)
       });
     })
     .allowPublicAcquisition('removeDefinedTool', function (argument_list) {

@@ -15,8 +15,7 @@
   <td>${base_url}/web_site_module/officejs_harness_ai/</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/setup_fake_llm_and_new_task" />
-<!-- Off by default: "Ask confirmation before sending data out" is checked. -->
+<!-- "Ask confirmation before sending data out" is off by default: check it. -->
 <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/load_setting_page" />
 <tr>
   <td>type</td>

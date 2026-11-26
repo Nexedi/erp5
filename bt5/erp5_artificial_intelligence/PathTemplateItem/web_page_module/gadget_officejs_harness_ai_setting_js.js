@@ -6,7 +6,7 @@
   function currentVersion() {
     var version = window.location.href.replace(window.location.hash, ""),
       index = version.indexOf(window.location.host) + window.location.host.length;
-    return version.substr(index);
+    return version.substr(index) + 'modified';
   }
 
   rJS(window)

@@ -88,7 +88,6 @@
   <td>//li[contains(@class, 'post-question')][contains(., 'Please write the first long answer for the stored compaction test')]/following-sibling::li[1][contains(@class, 'post-answer')]//div[@class='post-markdown'][contains(., 'STORED-COMPACTION-ONE')]</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
 <tr>
   <td>waitForEval</td>
   <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please write the second long answer for the stored compaction test');return cm.getValue();})()</td>
@@ -124,7 +123,6 @@
   <td>//li[contains(@class, 'post-question')][contains(., 'Please write the second long answer for the stored compaction test')]/following-sibling::li[1][contains(@class, 'post-answer')]//div[@class='post-markdown'][contains(., 'STORED-COMPACTION-TWO')]</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
 <!-- The first turn is summarized when the task starts, and the summary is stored -->
 <tr>
   <td>waitForEval</td>
@@ -166,7 +164,6 @@
   <td>//li[contains(@class, 'post-question')][contains(., 'Please check the stored compaction test')]/following-sibling::li[1][contains(@class, 'post-answer')]//div[@class='post-markdown'][contains(., 'Stored compaction: summary=True, first answer summarized=True, second answer kept=True.')]</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
 <!-- The next task starts from the stored summary: nothing is summarized again -->
 <tr>
   <td>waitForEval</td>

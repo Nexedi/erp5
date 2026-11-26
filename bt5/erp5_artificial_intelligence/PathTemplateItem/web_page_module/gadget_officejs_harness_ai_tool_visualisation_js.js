@@ -193,8 +193,10 @@
         });
     })
     // The element shown in the answer for a call of this tool, with its
-    // arguments and the content of its result, or null.
-    .declareMethod('getResultDom', function (args, content, displayed) {
+    // arguments and the content of its result, or null. An app is run and
+    // stopped with its button: without auto_run, it runs only once the user
+    // clicks it.
+    .declareMethod('getResultDom', function (args, content, displayed, auto_run) {
       var gadget = this,
         is_chart = typeof args.chart === "object" && args.chart !== null,
         is_app = typeof args.app === "string",
@@ -202,6 +204,8 @@
         container,
         title_element,
         frame,
+        app_button,
+        toggleApp,
         resize_observer;
       if (displayed !== true || (!is_chart && !is_app && !is_html)) {
         return null;
@@ -217,7 +221,38 @@
       frame = document.createElement("iframe");
       frame.className = "post-visualisation-frame";
       frame.title = args.title || (is_app ? "App" : is_html ? "HTML" : "Chart");
+      if (is_app) {
+        // Double check: the Content-Security-Policy of the interactive_viewer
+        // Web Section already sandboxes its page with allow-scripts (opaque
+        // origin), so the app has no access to the application.
+        frame.setAttribute("sandbox", "allow-scripts");
+        frame.style.height = getHeight(args, DEFAULT_APP_HEIGHT) + "px";
+        app_button = document.createElement("button");
+        app_button.type = "button";
+        app_button.className = "post-visualisation-app-button";
+        app_button.textContent = "Run app";
+        container.appendChild(app_button);
+        toggleApp = function () {
+          if (frame.parentNode) {
+            container.removeChild(frame);
+            app_button.textContent = "Run app";
+            return;
+          }
+          frame.addEventListener("load", function () {
+            frame.contentWindow.postMessage({type: "harness_ai_interactive", html: args.app}, "*");
+          }, {once: true});
+          frame.src = new window.URL(INTERACTIVE_VIEWER_PATH, gadget.__path).href;
+          container.appendChild(frame);
+          app_button.textContent = "Stop app";
+        };
+        app_button.addEventListener("click", toggleApp);
+        if (auto_run) {
+          toggleApp();
+        }
+        return container;
+      }
       container.appendChild(frame);
+      frame.setAttribute("loading", "lazy");
       if (is_chart) {
         // Double check: the Content-Security-Policy of the chart_viewer Web
         // Section already sandboxes its page with allow-scripts.
@@ -227,18 +262,6 @@
           frame.contentWindow.postMessage({type: "harness_ai_chart", option: args.chart}, "*");
         }, {once: true});
         frame.src = new window.URL(CHART_VIEWER_PATH, gadget.__path).href;
-        return container;
-      }
-      if (is_app) {
-        // Double check: the Content-Security-Policy of the interactive_viewer
-        // Web Section already sandboxes its page with allow-scripts (opaque
-        // origin), so the app has no access to the application.
-        frame.setAttribute("sandbox", "allow-scripts");
-        frame.style.height = getHeight(args, DEFAULT_APP_HEIGHT) + "px";
-        frame.addEventListener("load", function () {
-          frame.contentWindow.postMessage({type: "harness_ai_interactive", html: args.app}, "*");
-        }, {once: true});
-        frame.src = new window.URL(INTERACTIVE_VIEWER_PATH, gadget.__path).href;
         return container;
       }
       // On each load of the viewer page (also if the iframe loads again, eg.

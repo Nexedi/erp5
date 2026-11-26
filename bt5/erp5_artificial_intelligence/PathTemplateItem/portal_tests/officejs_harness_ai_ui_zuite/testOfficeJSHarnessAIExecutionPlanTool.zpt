@@ -71,7 +71,6 @@
   <td>//li[contains(@class,'execution-plan-step-pending')]//span[@class='execution-plan-step-title' and text()='Do the thing']</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
 <tr>
   <td>waitForEval</td>
   <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the archive plan tool test');return cm.getValue();})()</td>
@@ -127,7 +126,6 @@
   <td>//li[contains(@class,'execution-plan-step-pending')]//span[@class='execution-plan-step-title' and text()='Do the thing']</td>
   <td></td>
 </tr>
-<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
 <tr>
   <td>waitForEval</td>
   <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Just say hi, nothing else needed.');return cm.getValue();})()</td>

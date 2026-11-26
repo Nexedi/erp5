@@ -300,6 +300,66 @@
   <td>['fetch:blocked', 'xhr:blocked', 'img:blocked', 'ws:blocked'].every(function (s) { return window.__app_result.indexOf(s) !== -1; })</td>
   <td>true</td>
 </tr>
+<!-- After a reload, the app of the stored answer runs only once its button
+     is clicked, and its button stops it. -->
+<tr>
+  <td>refresh</td>
+  <td></td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForRenderjsUi/macros/wait_for_app_loaded" />
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//li[contains(@class,'post-answer')]//div[@class='post-visualisation']//button[@class='post-visualisation-app-button' and text()='Run app']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>verifyElementNotPresent</td>
+  <td>//iframe[@title='Visualisation test app']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForEval</td>
+  <td>(function () { if (!window.__app_listener) { window.__app_listener = true; window.addEventListener('message', function (e) { if (typeof e.data === 'string' &amp;&amp; e.data.indexOf('CSP_RESULT') === 0) { window.__app_result = e.data; } }, true); } return 'listener-set'; }())</td>
+  <td>listener-set</td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@class='post-visualisation-app-button' and text()='Run app']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//li[contains(@class,'post-answer')]//div[@class='post-visualisation']//iframe[@class='post-visualisation-frame' and @title='Visualisation test app' and contains(@src,'/interactive_viewer/gadget_officejs_harness_ai_interactive_viewer.html')]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>verifyElementPresent</td>
+  <td>//button[@class='post-visualisation-app-button' and text()='Stop app']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForEval</td>
+  <td>(window.__app_result || '').indexOf('fetch:blocked') !== -1</td>
+  <td>true</td>
+</tr>
+<!-- Stopped, its iframe is removed. -->
+<tr>
+  <td>click</td>
+  <td>//button[@class='post-visualisation-app-button' and text()='Stop app']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//iframe[@title='Visualisation test app']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>verifyElementPresent</td>
+  <td>//button[@class='post-visualisation-app-button' and text()='Run app']</td>
+  <td></td>
+</tr>
 </tbody></table>
 </body>
 </html>
