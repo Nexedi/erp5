@@ -79,6 +79,7 @@
                     <key> <string>bottom</string> </key>
                     <value>
                       <list>
+                        <string>listbox</string>
                         <string>my_text_content</string>
                       </list>
                     </value>
@@ -92,7 +93,9 @@
                 <item>
                     <key> <string>hidden</string> </key>
                     <value>
-                      <list/>
+                      <list>
+                        <string>listbox_download</string>
+                      </list>
                     </value>
                 </item>
                 <item>

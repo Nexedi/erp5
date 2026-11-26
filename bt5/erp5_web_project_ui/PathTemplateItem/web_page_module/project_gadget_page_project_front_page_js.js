@@ -27,6 +27,11 @@
     PROJECT_PAGE_LABEL = "Project Page",
     EMPTY_LIST_LABEL = "No projects yet.",
     PAGE_TITLE = "Project Management",
+    NEWS_LABEL = "News",
+    NEWS_JIO_KEY = "web_site_module/project_management/news",
+    NEWS_FEED_URL = "./news/WebSection_viewNewsListAsRSS?portal_skin=RSS",
+    NEWS_RSS_URL_SCRIPT = "WebSection_getNewsRssAccessUrlAsJSON",
+    NEWS_RSS_LABEL = "News RSS feed",
     PORTAL_TITLE_DICT = {"Task": "Tasks",
                          "Test Result" : "Test Results",
                          "Bug" : "Bugs",
@@ -35,7 +40,8 @@
     TRANSLATABLE_STRING_LIST = ["Tasks", "Test Results", "Bugs", "Milestones",
                                 "Task Reports", SUPERVISOR_FIELD_TITLE,
                                 PROJECT_PAGE_LABEL, EMPTY_LIST_LABEL,
-                                OUTDATED_LABEL, FAILED_LABEL, PAGE_TITLE];
+                                OUTDATED_LABEL, FAILED_LABEL, PAGE_TITLE,
+                                NEWS_LABEL];
 
   function getLimitDate(day_count) {
     //JIO query date format: "yyyy-mm-dd hh:mm:ss"
@@ -513,6 +519,27 @@
       });
   }
 
+  function renderNews(gadget) {
+    gadget.element.querySelector(".front-news-title").textContent =
+      gadget.state.translation_dict[NEWS_LABEL];
+    return RSVP.all([
+      gadget.getDeclaredGadget("news_rss_link")
+        .push(function (rss_link_gadget) {
+          return rss_link_gadget.render({
+            jio_key: NEWS_JIO_KEY,
+            url_script: NEWS_RSS_URL_SCRIPT,
+            generate_label: NEWS_RSS_LABEL
+          });
+        }),
+      gadget.getDeclaredGadget("news_reader")
+        .push(function (news_reader_gadget) {
+          return news_reader_gadget.render({
+            feed_url: new URL(NEWS_FEED_URL, window.location.href).href
+          });
+        })
+    ]);
+  }
+
   rJS(window)
 
     /////////////////////////////////////////////////////////////////
@@ -539,9 +566,15 @@
 
     .onStateChange(function () {
       var gadget = this;
-      return gadget.updateHeader({
-        page_title: gadget.state.translation_dict[PAGE_TITLE]
-      });
+      return new RSVP.Queue()
+        .push(function () {
+          return RSVP.all([
+            gadget.updateHeader({
+              page_title: gadget.state.translation_dict[PAGE_TITLE]
+            }),
+            renderNews(gadget)
+          ]);
+        });
     })
 
     .declareService(function () {
