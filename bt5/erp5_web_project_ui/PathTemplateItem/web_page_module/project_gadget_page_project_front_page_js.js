@@ -520,24 +520,31 @@
   }
 
   function renderNews(gadget) {
-    gadget.element.querySelector(".front-news-title").textContent =
+    var news_element = gadget.element.querySelector(".front-news");
+    news_element.querySelector(".front-news-title").textContent =
       gadget.state.translation_dict[NEWS_LABEL];
-    return RSVP.all([
-      gadget.getDeclaredGadget("news_rss_link")
-        .push(function (rss_link_gadget) {
-          return rss_link_gadget.render({
-            jio_key: NEWS_JIO_KEY,
-            url_script: NEWS_RSS_URL_SCRIPT,
-            generate_label: NEWS_RSS_LABEL
-          });
-        }),
-      gadget.getDeclaredGadget("news_reader")
-        .push(function (news_reader_gadget) {
-          return news_reader_gadget.render({
-            feed_url: new URL(NEWS_FEED_URL, window.location.href).href
-          });
-        })
-    ]);
+    return new RSVP.Queue()
+      .push(function () {
+        return RSVP.all([
+          gadget.getDeclaredGadget("news_rss_link")
+            .push(function (rss_link_gadget) {
+              return rss_link_gadget.render({
+                jio_key: NEWS_JIO_KEY,
+                url_script: NEWS_RSS_URL_SCRIPT,
+                generate_label: NEWS_RSS_LABEL
+              });
+            }),
+          gadget.getDeclaredGadget("news_reader")
+            .push(function (news_reader_gadget) {
+              return news_reader_gadget.render({
+                feed_url: new URL(NEWS_FEED_URL, window.location.href).href
+              });
+            })
+        ]);
+      })
+      .push(function () {
+        news_element.classList.remove("ui-hidden");
+      });
   }
 
   rJS(window)
@@ -566,15 +573,9 @@
 
     .onStateChange(function () {
       var gadget = this;
-      return new RSVP.Queue()
-        .push(function () {
-          return RSVP.all([
-            gadget.updateHeader({
-              page_title: gadget.state.translation_dict[PAGE_TITLE]
-            }),
-            renderNews(gadget)
-          ]);
-        });
+      return gadget.updateHeader({
+        page_title: gadget.state.translation_dict[PAGE_TITLE]
+      });
     })
 
     .declareService(function () {
@@ -588,6 +589,8 @@
           gadget.detachRenderProjectDocumentInfo();
           gadget.detachRenderOutdatedDocumentInfo();
           gadget.detachRenderTestResultInfo();
+          // After the cards, which would push the News down otherwise
+          return renderNews(gadget);
         });
     })
 

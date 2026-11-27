@@ -45,8 +45,6 @@ div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-news-tit
 }
 
 div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-news-list {
-  height: 18em;
-  overflow-y: auto;
   margin-top: 6pt;
 }
 

@@ -34,10 +34,16 @@
     return text;
   }
 
-  // n.jio_key of the item link is its thread or bug
-  function getTopicKey(link) {
-    return new URLSearchParams(new URL(link).hash.split('?')[1])
-      .get('n.jio_key');
+  // The n.* parameters of the item link, to open it in the current app
+  function getNewsCommand(link) {
+    var options = {};
+    new URLSearchParams(new URL(link).hash.split('?')[1])
+      .forEach(function (value, key) {
+        if (key.indexOf('n.') === 0) {
+          options[key.slice(2)] = value;
+        }
+      });
+    return {command: 'push_history', options: options};
   }
 
   // Keep the latest item of each thread or bug, the feed is newest first
@@ -47,17 +53,19 @@
       topic_dict = {},
       news_list = [],
       link,
+      command,
       topic_key,
       i;
     for (i = 0; i < item_list.length; i += 1) {
       link = getElementText(item_list[i], 'link');
-      topic_key = link ? getTopicKey(link) : getElementText(item_list[i],
-                                                            'guid');
+      command = link ? getNewsCommand(link) : undefined;
+      topic_key = command ? command.options.jio_key
+                          : getElementText(item_list[i], 'guid');
       if (!topic_dict.hasOwnProperty(topic_key)) {
         topic_dict[topic_key] = true;
         news_list.push({
           title: getElementText(item_list[i], 'title'),
-          link: link,
+          command: command,
           content: getExcerpt(getElementText(item_list[i], 'description')),
           date: new Date(getElementText(item_list[i], 'pubDate'))
         });
@@ -66,10 +74,25 @@
     return news_list;
   }
 
+  function setNewsHref(gadget, news_list) {
+    var linked_list = news_list.filter(function (news) {
+      return news.command;
+    });
+    return gadget.getUrlForList(linked_list.map(function (news) {
+      return news.command;
+    }))
+      .push(function (url_list) {
+        linked_list.forEach(function (news, i) {
+          news.href = url_list[i];
+        });
+        return news_list;
+      });
+  }
+
   function renderNewsLine(news) {
     var link_dict = {};
-    if (news.link) {
-      link_dict.href = news.link;
+    if (news.href) {
+      link_dict.href = news.href;
     }
     return domsugar('li', {'class': 'ui-li-has-count'}, [
       domsugar('a', link_dict, [
@@ -114,6 +137,7 @@
 
   rJS(window)
     .declareAcquiredMethod("getTranslationList", "getTranslationList")
+    .declareAcquiredMethod("getUrlForList", "getUrlForList")
 
     .declareMethod('render', function (options) {
       return this.changeState({feed_url: options.feed_url});
@@ -124,7 +148,8 @@
     })
 
     .declareJob('renderAsynchronous', function () {
-      var gadget = this;
+      var gadget = this,
+        no_news_label;
       return new RSVP.Queue()
         .push(function () {
           return RSVP.all([
@@ -137,9 +162,12 @@
           ]);
         })
         .push(function (result_list) {
-          renderNewsList(gadget,
-                         parseNewsList(result_list[0].target.response),
-                         result_list[1][0]);
+          no_news_label = result_list[1][0];
+          return setNewsHref(gadget,
+                             parseNewsList(result_list[0].target.response));
+        })
+        .push(function (news_list) {
+          renderNewsList(gadget, news_list, no_news_label);
         });
     })
 

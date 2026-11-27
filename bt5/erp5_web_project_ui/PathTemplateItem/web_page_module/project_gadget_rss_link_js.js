@@ -66,6 +66,20 @@
     .declareAcquiredMethod("getSetting", "getSetting")
     .declareAcquiredMethod("jio_getAttachment", "jio_getAttachment")
 
+    // No parent handles the url field notifications outside a form
+    .allowPublicAcquisition("notifyFocus", function () {
+      return;
+    })
+    .allowPublicAcquisition("notifyBlur", function () {
+      return;
+    })
+    .allowPublicAcquisition("notifyValid", function () {
+      return;
+    })
+    .allowPublicAcquisition("notifyInvalid", function () {
+      return;
+    })
+
     .declareMethod('render', function (options) {
       var gadget = this,
         generate_label = options.generate_label || GENERATE_LABEL;
