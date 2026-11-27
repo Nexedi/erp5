@@ -31,6 +31,7 @@ import six.moves.urllib as urllib
 import six.moves.http_client
 from DateTime import DateTime
 import pickle
+import re
 import six
 import unittest
 import ZODB.serialize
@@ -512,6 +513,46 @@ class TestPython3PickleMigration(unittest.TestCase):
     self.assertEqual(
       self._get_state_from_pickle(pickle_data), {'data': [b'Hello']})
 
+  def test_PyPDF2_ByteStringObject_protocol_1_with_dt_reconstructor_non_ascii(self):
+    # pickle with protocol 1 for
+    # persistent.list.PersistentList([PyPDF2.generic.ByteStringObject(b'H\xe9llo')])
+    # when the monkey patch of _copy_reg was applied in
+    # https://github.com/zopefoundation/DateTime/blob/2.12.7/src/DateTime/DateTime.py#L1863-L1874
+    pickle_data = (
+      #     0: c    GLOBAL     'persistent.list PersistentList'
+      #    32: q    BINPUT     1
+      #    34: .    STOP
+      # highest protocol among opcodes = 1
+      b'cpersistent.list\nPersistentList\nq\x01.'
+      #    35: }    EMPTY_DICT
+      #    36: q    BINPUT     2
+      #    38: U    SHORT_BINSTRING 'data'
+      #    44: q    BINPUT     3
+      #    46: ]    EMPTY_LIST
+      #    47: q    BINPUT     4
+      #    49: c    GLOBAL     'DateTime.DateTime _dt_reconstructor'
+      #    86: q    BINPUT     5
+      #    88: (    MARK
+      #    89: c        GLOBAL     'PyPDF2.generic ByteStringObject'
+      #   122: q        BINPUT     6
+      #   124: c        GLOBAL     '__builtin__ str'
+      #   141: q        BINPUT     7
+      #   143: U        SHORT_BINSTRING 'H\xe9llo'
+      #   150: q        BINPUT     8
+      #   152: t        TUPLE      (MARK at 88)
+      #   153: R    REDUCE
+      #   154: q    BINPUT     9
+      #   156: a    APPEND
+      #   157: s    SETITEM
+      #   158: .    STOP
+      # highest protocol among opcodes = 1
+      b'}q\x02U\x04dataq\x03]q\x04cDateTi'
+      b'me.DateTime\n_dt_reconstructor\nq\x05(cPyPDF2.generic\nByteStringObjec'
+      b't\nq\x06c__builtin__\nstr\nq\x07U\x05H\xe9lloq\x08tRq\tas.'
+    )
+    self.assertEqual(
+      self._get_state_from_pickle(pickle_data), {'data': [b'H\xe9llo']})
+
   def test_PyPDF2_ByteStringObject_protocol_3(self):
     # pickle with protocol 3 for
     # persistent.list.PersistentList([PyPDF2.generic.ByteStringObject(b'Hello')])
@@ -549,6 +590,55 @@ class TestPython3PickleMigration(unittest.TestCase):
     )
     self.assertEqual(
       self._get_state_from_pickle(pickle_data), {'data': [b'Hello']})
+
+  @unittest.skipIf(six.PY2, 'Python 2 loads its own regular expressions as they are')
+  def test_regular_expression_with_global_flags_at_the_end(self):
+    # pickle with protocol 1 on Python 2 for
+    # persistent.list.PersistentList([re.compile(fnmatch.translate('*.pdf'))])
+    pickle_data = (
+      #     0: c    GLOBAL     'persistent.list PersistentList'
+      #    32: q    BINPUT     1
+      #    34: .    STOP
+      b'cpersistent.list\nPersistentList\nq\x01.'
+      #    35: }    EMPTY_DICT
+      #    36: q    BINPUT     2
+      #    38: U    SHORT_BINSTRING 'data'
+      #    44: q    BINPUT     3
+      #    46: ]    EMPTY_LIST
+      #    47: q    BINPUT     4
+      #    49: c    GLOBAL     're _compile'
+      #    62: q    BINPUT     5
+      #    64: (    MARK
+      #    65: U        SHORT_BINSTRING '.*\\.pdf\\Z(?ms)'
+      #    81: q        BINPUT     6
+      #    83: K        BININT1    24
+      #    85: t        TUPLE      (MARK at 64)
+      #    86: R    REDUCE
+      #    87: q    BINPUT     7
+      #    89: a    APPEND
+      #    90: s    SETITEM
+      #    91: .    STOP
+      b'}q\x02U\x04dataq\x03]q\x04cre\n_compile\nq\x05(U\x0e.*\\.pdf\\Z(?ms)'
+      b'q\x06K\x18tRq\x07as.'
+    )
+    pattern, = self._get_state_from_pickle(pickle_data)['data']
+    self.assertEqual(pattern.pattern, '(?ms).*\\.pdf\\Z')
+    self.assertTrue(pattern.match('document.pdf'))
+    self.assertFalse(pattern.match('document.pdf.txt'))
+    # The same pickle, loaded outside of a ZODB connection, for example by
+    # Products.ERP5Type.XMLExportImport when a business template is updated.
+    from ZODB._compat import Unpickler
+    unpickler = Unpickler(io.BytesIO(pickle_data))
+    unpickler.load()
+    pattern, = unpickler.load()['data']
+    self.assertEqual(pattern.pattern, '(?ms).*\\.pdf\\Z')
+
+  @unittest.skipIf(six.PY2, 'Python 2 loads its own regular expressions as they are')
+  def test_regular_expression_with_global_flags_at_the_start(self):
+    from ZODB._compat import Unpickler
+    for pattern in '(?i)a.*', b'(?i)a.*':
+      p = re.compile(pattern)
+      self.assertEqual(Unpickler(io.BytesIO(pickle.dumps(p, 1))).load(), p)
 
   def test_no_copyreg_pollution(self):
     self.assertIn(

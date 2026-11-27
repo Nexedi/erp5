@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 import glob
 import os
 
-version = '0.4.82'
+version = '0.4.83'
 name = 'erp5.util'
 long_description = open("README.erp5.util.txt").read() + "\n"
 
@@ -46,6 +46,7 @@ setup(name=name,
       keywords='erp5 utilities',
       license='GPLv3',
       namespace_packages=['erp5', 'erp5.util'],
+      python_requires=">=3.11",
       install_requires=[
         'setuptools', # namespaces
         'psutil >= 0.5.0',
