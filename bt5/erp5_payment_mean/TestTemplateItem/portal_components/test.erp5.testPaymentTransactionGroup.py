@@ -357,3 +357,79 @@ class TestPaymentTransactionGroupPaymentSelection(AccountingTestCase):
     self.assertEqual(
         six.moves.urllib.parse.parse_qs(six.moves.urllib.parse.urlparse(ret).query)['portal_status_message'],
         ['Some payments are still beeing processed in the background, please retry later'])
+
+
+class TestPaymentTransactionGroupViews(AccountingTestCase):
+
+  def afterSetUp(self):
+    super(TestPaymentTransactionGroupViews, self).afterSetUp()
+    self.bank_account = self.main_section.newContent(
+        portal_type='Bank Account',
+        price_currency_value=self.portal.currency_module.euro)
+    self.bank_account.validate()
+
+    self.ptg = self.portal.payment_transaction_group_module.newContent(
+        portal_type='Payment Transaction Group',
+        source_section_value=self.main_section,
+        source_payment_value=self.bank_account,
+        stop_date=DateTime(2014, 1, 31))
+    self.tic()
+
+    for reference, section, destination, date, amount in (
+        ('P1', self.main_section, self.organisation_module.client_1,
+         DateTime(2014, 1, 1), 100),
+        ('P2', self.section, self.organisation_module.client_2,
+         DateTime(2014, 1, 2), 200),
+    ):
+      self._makeOne(
+          portal_type='Payment Transaction',
+          simulation_state='delivered',
+          reference=reference,
+          source_section_value=section,
+          source_payment_value=self.bank_account,
+          destination_section_value=destination,
+          start_date=date,
+          lines=(
+              dict(
+                  source_value=self.account_module.bank,
+                  aggregate_value=self.ptg,
+                  source_debit=amount,
+                  id='bank'),
+              dict(
+                  source_value=self.account_module.receivable,
+                  source_credit=amount)))
+    self.tic()
+
+  def test_payment_transaction_view_listbox(self):
+    listbox_line_list = self.ptg.PaymentTransactionGroup_view.listbox.get_value(
+        'default', render_format='list')
+    self.assertEqual(
+        sorted([(line.is_stat_line,
+                 line['Movement_getMirrorSectionTitle'],
+                 line['total_quantity'])
+                for line in listbox_line_list if not line.is_title_line]),
+        [(0, 'Client 1', 100.0), (0, 'Client 2', 200.0), (1, None, 300.0)])
+
+  def test_payment_transaction_view_listbox_only_shows_bank_lines(self):
+    self._makeOne(
+        portal_type='Payment Transaction',
+        simulation_state='delivered',
+        reference='NOT_SELECTED',
+        source_section_value=self.main_section,
+        source_payment_value=self.bank_account,
+        destination_section_value=self.organisation_module.client_1,
+        start_date=DateTime(2014, 1, 1),
+        lines=(
+            dict(
+                # a transaction group with the PTG as aggregate on a
+                # line with an account type different from bank is not
+                # displayed
+                source_value=self.account_module.payable,
+                aggregate_value=self.ptg,
+                source_debit=700,
+                id='bank'),
+            dict(
+                source_value=self.account_module.receivable,
+                source_credit=700)))
+    self.tic()
+    self.test_payment_transaction_view_listbox()
