@@ -1,0 +1,326 @@
+<html xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>Test OfficeJS Harness AI - Tool Confirmation</title>
+</head>
+<body>
+<table cellpadding="1" cellspacing="1" border="1">
+<thead>
+<tr><td rowspan="1" colspan="3">Test OfficeJS Harness AI - Tool Confirmation</td></tr>
+</thead><tbody>
+<tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/init" />
+<tr>
+  <td>open</td>
+  <td>${base_url}/web_site_module/officejs_harness_ai/</td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/setup_fake_llm_and_new_task" />
+<!-- Off by default: "Ask confirmation before sending data out" is checked. -->
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/load_setting_page" />
+<tr>
+  <td>type</td>
+  <td>//input[@name='base_url']</td>
+  <td>${base_url}/ERP5Site_fakeChatCompletions</td>
+</tr>
+<tr>
+  <td>type</td>
+  <td>//input[@name='api_key']</td>
+  <td>test-api-key</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//select[@id='model']/option[@value='test-model']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>select</td>
+  <td>id=model</td>
+  <td>value=test-model</td>
+</tr>
+<tr>
+  <td>check</td>
+  <td>//input[@name='ask_tool_confirmation']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Proceed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Proceed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//h1[text()='Hello! How can I help you today?']</td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+<!-- The first request, to this application, is not asked: no result of
+     others is in the conversation yet. Its result makes the conversation
+     untrusted: the request to another site that follows waits for the user,
+     who refuses it. -->
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the confirmation refuse test');return cm.getValue();})()</td>
+  <td>Please run the confirmation refuse test</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForTextPresent</td>
+  <td>The agent wants to fetch a page of does-not-exist.invalid</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertText</td>
+  <td>//dialog[@open]//pre[@class='harness-ai-confirmation-detail']</td>
+  <td>GET https://does-not-exist.invalid/?confirm_refuse_test=2</td>
+</tr>
+<tr>
+  <td>assertText</td>
+  <td>//dialog[@open]//button[@data-confirmation-choice='task']</td>
+  <td>Allow does-not-exist.invalid for this task</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//dialog[@open]//button[@data-confirmation-choice='refuse']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//dialog[@open]//button[@data-confirmation-choice='refuse']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Tool result: Not run: the user refused this call.</td>
+  <td></td>
+</tr>
+<tr>
+  <td>verifyElementNotPresent</td>
+  <td>//dialog[@open]</td>
+  <td></td>
+</tr>
+<!-- Allowed for the task: the next request to the same site is not asked
+     (the task would not complete otherwise). Its fetch fails, which shows it
+     ran. -->
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the confirmation allow test');return cm.getValue();})()</td>
+  <td>Please run the confirmation allow test</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//dialog[@open]//button[@data-confirmation-choice='task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//dialog[@open]//button[@data-confirmation-choice='task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Tool result: ERROR: could not fetch https://does-not-exist.invalid/?confirm_allow_test=2</td>
+  <td></td>
+</tr>
+<tr>
+  <td>verifyElementNotPresent</td>
+  <td>//dialog[@open]</td>
+  <td></td>
+</tr>
+<!-- An app of visualisation runs scripts: in an untrusted conversation, it
+     waits for the user too. -->
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the confirmation app test');return cm.getValue();})()</td>
+  <td>Please run the confirmation app test</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForTextPresent</td>
+  <td>The agent wants to run an interactive app it wrote ("Confirmation test app")</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//dialog[@open]//button[@data-confirmation-choice='once']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//dialog[@open]//button[@data-confirmation-choice='once']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Tool result: Displayed "Confirmation test app" to the user (an interactive app</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//li[contains(@class,'post-answer')]//div[@class='post-visualisation']//iframe[@class='post-visualisation-frame' and @title='Confirmation test app' and contains(@src,'/interactive_viewer/gadget_officejs_harness_ai_interactive_viewer.html')]</td>
+  <td></td>
+</tr>
+<!-- Unchecked again (the default), the same request runs without asking. -->
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/load_setting_page" />
+<tr>
+  <td>type</td>
+  <td>//input[@name='base_url']</td>
+  <td>${base_url}/ERP5Site_fakeChatCompletions</td>
+</tr>
+<tr>
+  <td>type</td>
+  <td>//input[@name='api_key']</td>
+  <td>test-api-key</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//select[@id='model']/option[@value='test-model']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>select</td>
+  <td>id=model</td>
+  <td>value=test-model</td>
+</tr>
+<tr>
+  <td>uncheck</td>
+  <td>//input[@name='ask_tool_confirmation']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Proceed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Proceed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//h1[text()='Hello! How can I help you today?']</td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please run the confirmation refuse test');return cm.getValue();})()</td>
+  <td>Please run the confirmation refuse test</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Tool result: ERROR: could not fetch https://does-not-exist.invalid/?confirm_refuse_test=2</td>
+  <td></td>
+</tr>
+<tr>
+  <td>verifyElementNotPresent</td>
+  <td>//dialog[@open]</td>
+  <td></td>
+</tr>
+</tbody></table>
+</body>
+</html>
