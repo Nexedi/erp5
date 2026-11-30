@@ -209,11 +209,14 @@
  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_pt_form_list.html']//th[.='Project']</td>
  <td></td>
 </tr>
+<!-- leave the app first: open waits for a page load, a change of the hash alone has none -->
+<tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/wait_for_activities" />
 <tr>
   <td>open</td>
   <td>${project_page_url}</td>
   <td></td>
 </tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForRenderjsUi/macros/wait_for_app_loaded" />
 <tr>
  <td>waitForElementPresent</td>
  <td>//a[@id='milestone_link' and @class='first-line-buttons']</td>

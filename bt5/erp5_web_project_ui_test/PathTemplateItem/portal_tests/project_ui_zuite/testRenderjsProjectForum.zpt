@@ -315,7 +315,7 @@
 </tr>
 <tr>
   <td>waitForElementPresent</td>
-  <td>//label[@for='my_posts' and text()='Thread 1']</td>
+  <td>//label[@for='field_my_posts' and text()='Thread 1']</td>
   <td></td>
 </tr>
 <!-- The thread was reached from a listbox row, ie without any view parameter,
