@@ -1,3 +1,15 @@
+from six.moves.urllib.parse import urlparse
+
+BUG_WORKFLOW_DIALOG = 'Bug_viewWorkflowActionDialog'
+
+def toProjectWorkflowDialog(action):
+  if not urlparse(action['url']).path.endswith('/' + BUG_WORKFLOW_DIALOG):
+    return action
+  action = action.copy()
+  action['url'] = action['url'].replace('/%s?' % BUG_WORKFLOW_DIALOG,
+                                        '/Bug_viewWorkflowActionProjectDialog?')
+  return action
+
 filtered_actions = {}
 standard_view_action_list = []
 for action_category_name, action_list in actions.items():
@@ -26,6 +38,8 @@ for action_category_name, action_list in actions.items():
     filtered_actions[action_category_name] = [action for action in action_list if action['id'] not in ['bug_line_send']]
   elif (action_category_name == 'object_jio_jump'):
     filtered_actions[action_category_name] = [action for action in action_list if action['id'] not in ['jump_to_portal_type']]
+  elif (action_category_name == 'workflow'):
+    filtered_actions[action_category_name] = [toProjectWorkflowDialog(action) for action in action_list]
   else:
     filtered_actions[action_category_name] = action_list
 if filtered_actions.get('object_view'):
