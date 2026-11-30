@@ -32,7 +32,13 @@
     // The request or its response stream failed: "Failed to fetch" and
     // "network error" (Chrome), "NetworkError ..." and "Error in input
     // stream" (Firefox, the stream cut midway), "Load failed" (Safari).
-    NETWORK_ERROR_PATTERN = /failed to fetch|network\s*error|load failed|connection was lost|error in input stream/i;
+    NETWORK_ERROR_PATTERN = /failed to fetch|network\s*error|load failed|connection was lost|error in input stream/i,
+    CONTEXT_SUMMARY_PREFIX = "[context summary]\n";
+
+  function isSummaryMessage(message) {
+    return Boolean(message && message.role === "user" && typeof message.content === "string" &&
+      message.content.indexOf(CONTEXT_SUMMARY_PREFIX) === 0);
+  }
 
   // The kind of retry of a failed LLM request, or null if the error is not
   // transient: "context_overflow_retry", "rate_limit_retry" (also server
@@ -417,6 +423,8 @@
     PANIC_KEEP_RECENT_TOKEN_BUDGET: PANIC_KEEP_RECENT_TOKEN_BUDGET,
     getRetryName: getRetryName,
     isRetryAllowed: isRetryAllowed,
-    getRetryDelay: getRetryDelay
+    getRetryDelay: getRetryDelay,
+    CONTEXT_SUMMARY_PREFIX: CONTEXT_SUMMARY_PREFIX,
+    isSummaryMessage: isSummaryMessage
   };
 }(window));

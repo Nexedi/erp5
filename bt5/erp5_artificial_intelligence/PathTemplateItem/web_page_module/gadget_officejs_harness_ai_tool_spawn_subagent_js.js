@@ -17,8 +17,6 @@
 
   rJS(window)
     .declareAcquiredMethod("requestProcessTask", "requestProcessTask")
-    // Used by compactMessageList, which runs with this gadget as its context.
-    .declareAcquiredMethod("getModelContextWindow", "getModelContextWindow")
     .declareAcquiredMethod("getSystemPromptList", "getSystemPromptList")
     .declareAcquiredMethod("getToolDefinitionList", "getToolDefinitionList")
     .declareAcquiredMethod("runToolCallList", "runToolCallList")
@@ -86,7 +84,7 @@
               final_message_list = final_message_list.concat(tool_round.message_list);
             }
             final_message_list = final_message_list.concat([{ role: "user", content: SUBAGENT_TURN_LIMIT_PROMPT }]);
-            return gadget.compactMessageList(gadget, final_message_list, undefined, last_usage_anchor);
+            return gadget.compactMessageList(final_message_list, { last_usage_anchor: last_usage_anchor });
           })
           .push(function (compacted) {
             window.ChatToolCommon.addUsageTotals(usage_totals, compacted.usage_totals);
@@ -153,7 +151,7 @@
 
         queue_loop
           .push(function () {
-            return gadget.compactMessageList(gadget, message_list, undefined, last_usage_anchor);
+            return gadget.compactMessageList(message_list, { last_usage_anchor: last_usage_anchor });
           })
           .push(function (compacted) {
             window.ChatToolCommon.addUsageTotals(usage_totals, compacted.usage_totals);
@@ -206,8 +204,9 @@
             }
             retry_count_dict[retry_name] = retry_count + 1;
             if (retry_name === "context_overflow_retry") {
-              return gadget.compactMessageList(gadget, message_list,
-                window.ChatToolCommon.PANIC_KEEP_RECENT_TOKEN_BUDGET)
+              return gadget.compactMessageList(message_list, {
+                keep_recent_override: window.ChatToolCommon.PANIC_KEEP_RECENT_TOKEN_BUDGET
+              })
                 .push(function (compacted) {
                   window.ChatToolCommon.addUsageTotals(usage_totals, compacted.usage_totals);
                   // Nothing left to compact: retrying would fail the same way.

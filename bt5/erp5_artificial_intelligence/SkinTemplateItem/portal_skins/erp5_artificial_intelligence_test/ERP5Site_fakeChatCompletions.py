@@ -777,6 +777,10 @@ def reply_to_user_message():
     return [text_chunk('Skill listing detected: %s, full instructions leaked: %s' % (
         skill_listing_found, full_instructions_leaked))]
 
+  # testOfficeJSHarnessAIEvaluation.zpt: the "no_tool_needed" case of the
+  # evaluation case list.
+  if 'what is the capital of france' in text:
+    return [text_chunk('Paris.')]
 
   return [text_chunk('Hello from the fake LLM!')]
 

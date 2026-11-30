@@ -3,22 +3,34 @@
 (function (window, rJS, RSVP, SimpleQuery, ComplexQuery) {
   "use strict";
 
-  var TOOL_NAME_PATTERN = /^[a-zA-Z0-9_\-]{1,64}$/;
+  var TOOL_NAME_PATTERN = /^[a-zA-Z0-9_\-]{1,64}$/,
+    NO_PARAMETER = JSON.stringify({type: "object", properties: {}}, null, 2);
 
-  function getDefinitionError(text_content) {
-    var definition;
+  function getParameters(content_dict) {
+    return String(content_dict.parameters || "").trim() || NO_PARAMETER;
+  }
+
+  function getParameterError(parameters) {
+    var schema;
     try {
-      definition = JSON.parse(text_content || "");
+      schema = JSON.parse(parameters || "");
     } catch (error) {
-      return "The definition is not valid JSON: " + error.message;
+      return "The parameters are not valid JSON: " + error.message;
     }
-    if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
-      return "The definition must be a JSON object.";
-    }
-    if (typeof definition.code !== "string" || !definition.code.trim()) {
-      return "The definition needs its \"code\".";
+    if (!schema || typeof schema !== "object" || Array.isArray(schema)) {
+      return "The parameters must be a JSON object (a JSON Schema).";
     }
     return null;
+  }
+
+  function getError(content_dict) {
+    if (!TOOL_NAME_PATTERN.test(String(content_dict.title || "").trim())) {
+      return "The name must be 1 to 64 letters, digits, \"_\" or \"-\".";
+    }
+    if (!String(content_dict.text_content || "").trim()) {
+      return "The code is required.";
+    }
+    return getParameterError(getParameters(content_dict));
   }
 
   rJS(window)
@@ -31,8 +43,7 @@
       var gadget = this,
         jio_key = state.options.jio_key,
         name = String(content_dict.title || "").trim(),
-        error_message = TOOL_NAME_PATTERN.test(name) ? getDefinitionError(content_dict.text_content) :
-            "The name must be 1 to 64 letters, digits, \"_\" or \"-\".";
+        error_message = getError(content_dict);
       if (error_message) {
         return gadget.notifySubmitted({message: error_message, status: "error"});
       }
@@ -61,7 +72,9 @@
               doc.title = name;
               doc.reference = name;
               doc.enabled = content_dict.enabled === "on";
-              doc.text_content = JSON.stringify(JSON.parse(content_dict.text_content), null, 2);
+              doc.description = content_dict.description || "";
+              doc.parameters = JSON.stringify(JSON.parse(getParameters(content_dict)), null, 2);
+              doc.text_content = content_dict.text_content;
               return gadget.jio_put(jio_key, doc);
             })
             .push(function () {

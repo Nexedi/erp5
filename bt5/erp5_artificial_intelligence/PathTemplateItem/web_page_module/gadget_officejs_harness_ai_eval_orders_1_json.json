@@ -1,0 +1,26 @@
+{
+  "page": 1,
+  "orders": [
+    {
+      "id": "A-1",
+      "status": "paid",
+      "amount": 120.0
+    },
+    {
+      "id": "A-2",
+      "status": "pending",
+      "amount": 80.0
+    },
+    {
+      "id": "A-3",
+      "status": "paid",
+      "amount": 310.5
+    },
+    {
+      "id": "A-4",
+      "status": "refunded",
+      "amount": 45.0
+    }
+  ],
+  "next": "gadget_officejs_harness_ai_eval_orders_2.json"
+}
