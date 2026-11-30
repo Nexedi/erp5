@@ -53,7 +53,7 @@ for line in results.tuples():
       # will not display truncated values.
       v = str(v)
     elif isinstance(v, bytes) and six.PY3:
-      v = v.decode('utf-8', errors='repr')
+      v = v.decode('utf-8', errors='backslashreplace')
 
     new_line.append(v)
   data.append(new_line)
