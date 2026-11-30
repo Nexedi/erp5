@@ -224,15 +224,15 @@
                     <value>
                       <list>
                         <tuple>
-                          <string>{"editor": "codemirror", "maximize": true, "portal_type": "JSON Form"}</string>
-                          <string>{"editor": "codemirror", "maximize": true, "portal_type": "JSON Form"}</string>
+                          <string>{"editor": "codemirror", "maximize": true, "portal_type": "Web Script"}</string>
+                          <string>{"editor": "codemirror", "maximize": true, "portal_type": "Web Script"}</string>
                         </tuple>
                       </list>
                     </value>
                 </item>
                 <item>
                     <key> <string>title</string> </key>
-                    <value> <string>Definition</string> </value>
+                    <value> <string>Code</string> </value>
                 </item>
                 <item>
                     <key> <string>validator_field_id</string> </key>

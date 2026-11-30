@@ -3,10 +3,12 @@
 (function (window, rJS, RSVP) {
   "use strict";
 
+  var DEFAULT_MAX_LOOP_COUNT = 500;
+
   function currentVersion() {
     var version = window.location.href.replace(window.location.hash, ""),
       index = version.indexOf(window.location.host) + window.location.host.length;
-    return version.substr(index) + 'modified';
+    return version.substr(index) + 'modified-30';
   }
 
   rJS(window)
@@ -83,7 +85,8 @@
             model: content.model || "",
             endpoint: content.endpoint || "chat/completions",
             thinking: content.thinking === "on",
-            ask_tool_confirmation: content.ask_tool_confirmation === "on"
+            ask_tool_confirmation: content.ask_tool_confirmation === "on",
+            max_loop_count: Math.max(parseInt(content.max_loop_count, 10) || DEFAULT_MAX_LOOP_COUNT, 1)
           })
             .push(function () {
               return gadget.redirect({command: "display", options: {
@@ -169,7 +172,7 @@
     .declareService(function () {
       var gadget = this;
       return gadget.getSettingList(["baseUrl", "apiKey", "model", "proxy_server_url", "endpoint", "thinking",
-                                    "ask_tool_confirmation"])
+                                    "ask_tool_confirmation", "max_loop_count"])
         .push(function (setting_list) {
           gadget.state.baseUrl = setting_list[0] || "";
           gadget.state.apiKey = setting_list[1] || "";
@@ -178,6 +181,7 @@
           gadget.state.endpoint = setting_list[4] || "chat/completions";
           gadget.state.thinking = Boolean(setting_list[5]);
           gadget.state.ask_tool_confirmation = Boolean(setting_list[6]);
+          gadget.state.max_loop_count = parseInt(setting_list[7], 10) || DEFAULT_MAX_LOOP_COUNT;
         })
         .push(function () {
           return gadget.getDeclaredGadget('form_view');
@@ -258,6 +262,20 @@
                 "key": "ask_tool_confirmation",
                 "hidden": 0,
                 "type": "CheckBoxField"
+              },
+              "my_max_loop_count": {
+                "description": "Maximum number of steps of the agent for one answer: each LLM request " +
+                  "and each round of tool calls counts as one. Once reached, the agent can not call " +
+                  "tools anymore and asks the model for a final answer with what it found so far " +
+                  "(default " + DEFAULT_MAX_LOOP_COUNT + ").",
+                "title": "Max Turns",
+                "default": gadget.state.max_loop_count,
+                "css_class": "",
+                "required": 0,
+                "editable": 1,
+                "key": "max_loop_count",
+                "hidden": 0,
+                "type": "IntegerField"
               }
             }},
               "_links": {
@@ -270,7 +288,7 @@
               group_list: [[
                 "top",
                 [["my_base_url"], ["my_api_key"], ["my_model"], ["my_endpoint"], ["my_thinking"],
-                  ["my_ask_tool_confirmation"]]
+                  ["my_ask_tool_confirmation"], ["my_max_loop_count"]]
               ]]
             }
           });

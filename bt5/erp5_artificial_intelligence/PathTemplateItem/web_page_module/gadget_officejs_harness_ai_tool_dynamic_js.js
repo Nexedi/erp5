@@ -8,12 +8,6 @@
     .declareMethod('setDefinition', function (definition) {
       this.definition = definition;
     })
-    .declareMethod('getDefinition', function () {
-      return this.definition;
-    })
-    .declareMethod('render', function () {
-      return;
-    })
     .declareMethod('execute', function (args) {
       var definition = this.definition;
       return this.runSandboxJob("js", { code: definition.code, args: args, libraries: definition.libraries })

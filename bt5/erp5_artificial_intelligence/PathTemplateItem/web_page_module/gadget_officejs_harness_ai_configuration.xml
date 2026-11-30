@@ -40,7 +40,7 @@
         </item>
         <item>
             <key> <string>_EtagSupport__etag</string> </key>
-            <value> <string>ts95704866.3999283</string> </value>
+            <value> <string>ts96034138.190977</string> </value>
         </item>
         <item>
             <key> <string>_Modify_portal_content_Permission</string> </key>
@@ -67,12 +67,12 @@
         </item>
         <item>
             <key> <string>content_md5</string> </key>
-            <value> <string>60960fdd8b92bee21cff429dff3fe392</string> </value>
+            <value> <string>ada7b6e75a0a0dd46427f84992b656ee</string> </value>
         </item>
         <item>
             <key> <string>data</string> </key>
             <value> <bytes>CONFIGURATION MANIFEST\n
-# generated on Thu Nov 26 14:54:26 2026\n
+# generated on Mon Nov 30 10:22:18 2026\n
 CACHE:\n
 \n
 hateoas_appcache/definition_view/cG9ydGFsX3R5cGVzL0FydGlmaWNpYWwgVGFzaw==\n

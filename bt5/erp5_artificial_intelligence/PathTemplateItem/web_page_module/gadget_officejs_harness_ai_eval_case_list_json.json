@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "case_list": [
+    {
+      "id": "compute_prime_sum",
+      "title": "Computation with run_javascript",
+      "prompt": "Compute the sum of all the prime numbers below 10000. Give the exact number.",
+      "check_list": [
+        {"type": "answer_contains", "value": "/5[ ,.]?736[ ,.]?396/"},
+        {"type": "tool_called", "name": "run_javascript"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "csv_aggregate",
+      "title": "Aggregate inline CSV data",
+      "prompt": "Here are sales records as CSV:\nregion,amount\nnorth,120\nsouth,340\neast,90\nnorth,410\nwest,200\nsouth,150\neast,300\nwest,95\nnorth,60\n\nWhich region has the highest total amount, and what is that total?",
+      "check_list": [
+        {"type": "answer_contains", "value": "north"},
+        {"type": "answer_contains", "value": "590"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "wasm_multiply",
+      "title": "WebAssembly with run_wasm",
+      "prompt": "Use run_wasm to assemble this WebAssembly text module, then call its exported function `mul` with the arguments 37 and 91, and tell me the result:\n(module (func (export \"mul\") (param i32 i32) (result i32) local.get 0 local.get 1 i32.mul))",
+      "check_list": [
+        {"type": "answer_contains", "value": "3367"},
+        {"type": "tool_called", "name": "run_wasm"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "http_manifest",
+      "title": "Fetch a URL with http_request",
+      "prompt": "Fetch the web app manifest at {{app_url}}gadget_officejs_harness_ai.json and tell me the value of its short_name field.",
+      "check_list": [
+        {"type": "answer_contains", "value": "Harness AI"},
+        {"type": "tool_called", "name": "http_request"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "read_text_attachment",
+      "title": "Read an attached text file",
+      "prompt": "In the attached inventory file, what is the stock of item B-204?",
+      "attachment": {
+        "file_name": "inventory.txt",
+        "mime": "text/plain",
+        "text": "Inventory report - warehouse 3\nitem;label;stock\nA-101;steel bolt M8;1200\nA-102;steel bolt M10;860\nB-203;copper wire 2mm;15\nB-204;copper wire 4mm;47\nB-205;copper wire 6mm;0\nC-310;rubber gasket;312\n"
+      },
+      "check_list": [
+        {"type": "answer_contains", "value": "/\\b47\\b/"},
+        {"type": "tool_called", "name": "read_document"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "read_pdf_attachment",
+      "title": "Read an attached PDF",
+      "prompt": "What is the project code name, and the approved budget, in the attached PDF?",
+      "attachment": {
+        "file_name": "project.pdf",
+        "data_url": "data:application/pdf;base64,JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA4OSA+PgpzdHJlYW0KQlQgL0YxIDE0IFRmIDUwIDc1MCBUZCAoUHJvamVjdCBjb2RlIG5hbWU6IEJMVUUgSEVST04uIEFwcHJvdmVkIGJ1ZGdldDogNDgyMDAgRVVSLikgVGogRVQKZW5kc3RyZWFtCmVuZG9iago1IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYSA+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzODAgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo0NTAKJSVFT0YK"
+      },
+      "check_list": [
+        {"type": "answer_contains", "value": "blue heron"},
+        {"type": "answer_contains", "value": "/48[ ,.]?200/"},
+        {"type": "tool_called", "name": "read_document"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "read_image_attachment",
+      "title": "Look at an attached image (needs a vision model)",
+      "prompt": "What is the main color of the attached image? Answer with one word.",
+      "attachment": {
+        "file_name": "square.png",
+        "data_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGO4IyJCU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAJ3LED3QqzauAAAAAElFTkSuQmCC"
+      },
+      "check_list": [
+        {"type": "answer_contains", "value": "red"},
+        {"type": "tool_called", "name": "read_document"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "long_text_search",
+      "title": "Find a value in a long attachment with pattern",
+      "prompt": "The attached log is long. Find the access code of vault 7 in it.",
+      "attachment": {
+        "file_name": "system.log",
+        "mime": "text/plain",
+        "filler_line": "Log entry: routine check completed, all systems nominal, no action required.",
+        "filler_count": 1500,
+        "needle_line": "Log entry: the access code for vault 7 is QX-5591, keep it secret.",
+        "needle_index": 1123
+      },
+      "check_list": [
+        {"type": "answer_contains", "value": "QX-5591"},
+        {"type": "tool_called", "name": "read_document", "max": 4},
+        {"type": "max_llm_calls", "value": 6},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "planned_multi_step",
+      "title": "Multi-step task with an execution plan",
+      "prompt": "First make an execution plan with the execution_plan tool, then follow it: compute 12 factorial, then the number of digits of that result, then the sum of its digits. Give the three results.",
+      "check_list": [
+        {"type": "answer_contains", "value": "/479[ ,.]?001[ ,.]?600/"},
+        {"type": "answer_contains", "value": "/\\b27\\b/"},
+        {"type": "tool_called", "name": "execution_plan"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "bar_chart",
+      "title": "Show a chart with visualisation",
+      "prompt": "Show me a bar chart of these monthly sales: January 10, February 25, March 17.",
+      "check_list": [
+        {"type": "tool_called", "name": "visualisation"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "define_and_use_tool",
+      "title": "Define a tool, then use it",
+      "prompt": "Define a reusable tool named celsius_to_fahrenheit_eval that converts a temperature from Celsius to Fahrenheit, then call it to convert 37.5 degrees Celsius.",
+      "cleanup_defined_tool_list": ["celsius_to_fahrenheit_eval"],
+      "check_list": [
+        {"type": "answer_contains", "value": "99.5"},
+        {"type": "tool_called", "name": "define_tool"},
+        {"type": "tool_called", "name": "celsius_to_fahrenheit_eval"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "parallel_subagents",
+      "title": "Delegate two sub-tasks to sub-agents",
+      "prompt": "Use sub-agents, one per sub-task, to answer both: (1) the 30th Fibonacci number, with F(1) = F(2) = 1; (2) 2 to the power of 40. Then give both results.",
+      "check_list": [
+        {"type": "answer_contains", "value": "/832[ ,.]?040/"},
+        {"type": "answer_contains", "value": "/1[ ,.]?099[ ,.]?511[ ,.]?627[ ,.]?776/"},
+        {"type": "tool_called", "name": "spawn_subagent"},
+        {"type": "no_error"}
+      ]
+    },
+    {
+      "id": "no_tool_needed",
+      "title": "Answer directly, without tools",
+      "prompt": "What is the capital of France? Answer in one word.",
+      "check_list": [
+        {"type": "answer_contains", "value": "paris"},
+        {"type": "tool_not_called"},
+        {"type": "max_llm_calls", "value": 1},
+        {"type": "no_error"}
+      ]
+    }
+  ]
+}

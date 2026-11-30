@@ -157,7 +157,7 @@
   <td></td>
 </tr>
 <!-- The defined tools are listed in the "Defined Tools" page, and each one
-     shows its definition in CodeMirror. -->
+     shows its description, its parameters, and its code in CodeMirror. -->
 <tr>
   <td>waitForEval</td>
   <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please define a tool for me');return cm.getValue();})()</td>
@@ -217,6 +217,11 @@
   <td>click</td>
   <td>//table//a[text()='double']</td>
   <td></td>
+</tr>
+<tr>
+  <td>waitForValue</td>
+  <td>//textarea[@name='description']</td>
+  <td>Test tool "double" for Zelenium coverage.</td>
 </tr>
 <tr>
   <td>waitForElementPresent</td>

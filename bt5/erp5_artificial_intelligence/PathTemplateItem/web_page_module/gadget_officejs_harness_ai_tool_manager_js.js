@@ -39,7 +39,6 @@
       "gives the same result. Change the arguments, use another tool, or report the problem.",
     USER_REFUSED_TOOL_CALL_RESULT = "Not run: the user refused this call. Do not try to get the same " +
       "result another way: go on with the results you have, or ask the user.",
-    CONTEXT_SUMMARY_PREFIX = "[context summary]\n",
     TOOL_IMAGE_MESSAGE_PREFIX = "Attached image(s) from tool result: ";
 
   function isUntrustedMessageList(message_list, tool_list) {
@@ -49,8 +48,7 @@
         tool = findClientTool(message.name, tool_list);
         return !tool || Boolean(tool.definition.untrusted_output);
       }
-      return message.role === "user" && typeof message.content === "string" &&
-        message.content.indexOf(CONTEXT_SUMMARY_PREFIX) === 0;
+      return window.ChatToolCommon.isSummaryMessage(message);
     });
   }
 
@@ -366,9 +364,6 @@
       return gadget.declareGadget("gadget_officejs_harness_ai_tool_dynamic.html", { scope: scope })
         .push(function (tool_gadget) {
           return tool_gadget.setDefinition(spec)
-            .push(function () {
-              return tool_gadget.render(gadget.options);
-            })
             .push(function () {
               return {
                 gadget: tool_gadget,

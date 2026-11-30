@@ -377,22 +377,18 @@
       var gadget = this;
       return gadget.jio_allDocs({
         query: new SimpleQuery({key: "portal_type", type: "simple", value: "Web Script"}),
-        select_list: ["reference", "text_content", "enabled"]
+        select_list: ["reference", "description", "parameters", "text_content", "libraries", "enabled"]
       })
         .push(function (result) {
           return (result.data.rows || []).filter(function (row) {
             return row.value.enabled !== false;
           }).map(function (row) {
-            var data = {};
-            try {
-              data = JSON.parse(row.value.text_content || "{}");
-            } catch (ignore) {}
             return {
               name: row.value.reference,
-              description: data.description || "",
-              parameters: data.parameters,
-              code: data.code,
-              libraries: data.libraries
+              description: row.value.description || "",
+              parameters: JSON.parse(row.value.parameters || "{}"),
+              code: row.value.text_content,
+              libraries: row.value.libraries
             };
           }).filter(function (spec) {
             return (/^[a-zA-Z0-9_\-]{1,64}$/).test(spec.name || "") && typeof spec.code === "string" &&
@@ -409,12 +405,10 @@
         title: spec.name,
         enabled: true,
         date: new Date().toISOString(),
-        text_content: JSON.stringify({
-          description: spec.description,
-          parameters: spec.parameters,
-          code: spec.code,
-          libraries: spec.libraries
-        }, null, 2)
+        description: spec.description || "",
+        parameters: JSON.stringify(spec.parameters || {type: "object", properties: {}}, null, 2),
+        text_content: spec.code,
+        libraries: spec.libraries
       });
     })
     .allowPublicAcquisition('removeDefinedTool', function (argument_list) {
@@ -641,7 +635,7 @@
       gadget.options = options;
       return gadget.getSettingList(
         ["hateoas_url", "baseUrl", "apiKey", "model", "proxy_server_url", "endpoint", "mcp_server_list", "mcp_oauth_token_map",
-          "thinking", "ask_tool_confirmation"]
+          "thinking", "ask_tool_confirmation", "max_loop_count"]
       )
         .push(function (setting_list) {
           gadget.hateoas_url = setting_list[0];
@@ -655,6 +649,7 @@
             thinking: Boolean(setting_list[8])
           };
           gadget.ask_tool_confirmation = Boolean(setting_list[9]);
+          gadget.max_loop_count = parseInt(setting_list[10], 10) || undefined;
           gadget.model_context_window = undefined;
           gadget.mcp_server_list = window.ChatMCP.parseServerListText(setting_list[6] || '').value || [];
           gadget.mcp_server_list.forEach(function (server_config) {
@@ -702,6 +697,7 @@
             'mcp_server_list': gadget.mcp_server_list,
             'proxy_server_url': gadget.llm_settings.proxy_server_url,
             'ask_tool_confirmation': gadget.ask_tool_confirmation,
+            'max_loop_count': gadget.max_loop_count,
             'author_title': gadget.llm_settings.model,
             'disable_comment_poll': true,
             'editor_options': {
