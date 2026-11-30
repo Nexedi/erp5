@@ -8,7 +8,7 @@ import Products.ERP5
 class Visitor(ast.NodeVisitor):
 
   def __init__(self, func_name):
-    super().__init__()
+    super(Visitor, self).__init__()
     self.func_name = func_name
     self.result = []
 
