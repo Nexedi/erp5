@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import itertools
 from glob import glob
 import os, subprocess, re
 # test_suite is provided by 'run_test_suite'
@@ -276,6 +277,21 @@ class ERP5BusinessTemplateCodingStyleTestSuite(_BusinessTemplateCodingStyleTestS
     return [x for x in all_test_list if ('wendelin' not in x.lower()) and ('mqtt' not in x.lower())]
 
 
+class ERP5TestWithCodingStyle(ERP5, ERP5BusinessTemplateCodingStyleTestSuite):
+  """Run both ERP5 Unit and Coding Style test suites.
+  """
+  def getTestList(self):
+    return list(
+      itertools.chain(
+        ERP5.getTestList(self),
+        ['coding_style:%s' % t for t in ERP5BusinessTemplateCodingStyleTestSuite.getTestList(self)],
+      )
+    )
+
+  def run(self, full_test):
+    if full_test.startswith('coding_style:'):
+      return ERP5BusinessTemplateCodingStyleTestSuite.run(self, full_test[len('coding_style:'):])
+    return ERP5.run(self, full_test)
 
 class ReExportERP5BusinessTemplateTestSuite(ERP5TypeTestSuite):
 
