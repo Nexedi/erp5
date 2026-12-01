@@ -140,7 +140,9 @@
     .declareAcquiredMethod("getUrlForList", "getUrlForList")
 
     .declareMethod('render', function (options) {
-      return this.changeState({feed_url: options.feed_url});
+      return this.changeState({
+        feed_url: new URL(options.feed_url, window.location.href).href
+      });
     })
 
     .onStateChange(function () {
