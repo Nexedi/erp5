@@ -1,0 +1,81 @@
+.eval-section {
+  margin: 1em 0;
+}
+
+.eval-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9em;
+}
+
+.eval-table th,
+.eval-table td {
+  border: 1px solid #ccc;
+  padding: 0.3em 0.5em;
+  text-align: left;
+  vertical-align: top;
+}
+
+.eval-pass {
+  color: #1a7f37;
+  font-weight: bold;
+}
+
+.eval-fail {
+  color: #c62828;
+  font-weight: bold;
+}
+
+.eval-better {
+  color: #1a7f37;
+}
+
+.eval-worse {
+  color: #c62828;
+}
+
+.eval-controls label {
+  margin-right: 1em;
+}
+
+.eval-controls input[type=number] {
+  width: 4em;
+}
+
+.eval-controls button {
+  margin: 0 0.5em 0 0;
+  padding: 0.55em 1em;
+  font-size: 0.95em;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #0E81C2;
+  border-radius: 6px;
+  background: #0E81C2;
+  color: #fff;
+}
+
+.eval-controls button[name="stop"] {
+  border-color: #D64545;
+  background: #fff;
+  color: #D64545;
+}
+
+.eval-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.eval-waiting {
+  color: #777;
+}
+
+.eval-running {
+  font-weight: 600;
+  color: #0E81C2;
+}
+
+.eval-task {
+  border: 1px dashed #999;
+  margin-top: 1em;
+  min-height: 2em;
+}
