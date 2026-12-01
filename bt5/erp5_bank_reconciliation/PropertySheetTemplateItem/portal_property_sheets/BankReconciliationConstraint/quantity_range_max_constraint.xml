@@ -78,6 +78,10 @@
               <tuple/>
             </value>
         </item>
+        <item>
+            <key> <string>test_tales_expression</string> </key>
+            <value> <string>python: not here.hasLineContent()</string> </value>
+        </item>
       </dictionary>
     </pickle>
   </record>

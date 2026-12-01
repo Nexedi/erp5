@@ -95,6 +95,7 @@
                         <string>listbox_start_date</string>
                         <string>listbox_source_debit</string>
                         <string>listbox_total_quantity</string>
+                        <string>listbox_source_account</string>
                       </list>
                     </value>
                 </item>
