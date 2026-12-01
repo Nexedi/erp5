@@ -35,19 +35,6 @@ div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-project-
   margin-top: 10px;
 }
 
-div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-news {
-  margin-top: 10px;
-}
-
-div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-news-title {
-  font-weight: bold;
-  margin-bottom: 6pt;
-}
-
-div[data-gadget-url$="gadget_erp5_page_project_front_page.html"] .front-news-list {
-  margin-top: 6pt;
-}
-
 /* NEWS READER */
 
 div[data-gadget-url$="gadget_project_news_reader.html"] ul.document-listview:not(:last-of-type) {
