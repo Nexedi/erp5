@@ -2,6 +2,8 @@ url_list = [
   'handlebars.js',
   'gadget_erp5_page_project_controller.html',
   'gadget_erp5_page_project_controller.js',
+  'gadget_erp5_page_project_access.html',
+  'gadget_erp5_page_project_access.js',
   'gadget_erp5_page_project_redirector.html',
   'gadget_erp5_page_project_redirector.js',
   'gadget_erp5_project_panel.html',
