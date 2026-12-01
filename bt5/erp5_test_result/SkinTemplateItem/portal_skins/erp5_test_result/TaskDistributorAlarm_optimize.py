@@ -18,7 +18,7 @@ for test_node in list_node:
     if timeout_method is not None:
       timeout = timeout_method()
       if timeout:
-        old_date = DateTime(now.asdatetime() - timedelta(seconds=timeout * 5))
+        old_date = DateTime(now - timedelta(seconds=timeout * 5))
   if validation_state == 'validated':
     if ping_date is not None:
       if ping_date <= old_date:
