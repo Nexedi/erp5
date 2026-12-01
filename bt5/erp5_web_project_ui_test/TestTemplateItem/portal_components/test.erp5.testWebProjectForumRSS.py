@@ -620,27 +620,86 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertEqual(sent_line.getRelativeUrl(),
                      getSubnodeContent(item_list[0], 'guid'))
 
-  def test_news_section_is_wired_to_the_front_page(self):
-    """The front page names the news section twice: by jio_key for the RSS
+  def test_news_view_is_wired_to_the_news_section(self):
+    """The News view names the news section twice: by jio_key for the RSS
     link gadget (hateoas call) and by path under the web site for the reader.
-    A rename on either side empties the News box with no server-side error."""
+    A rename on either side empties the News view with no server-side error."""
     section = self._getNewsSection()
     self.assertEqual('Web Section', section.getPortalType())
-    self.assertEqual('web_site_module/project_management/news',
-                     section.getRelativeUrl())
+    form = self.portal.web_site_module.project_management \
+                .WebSite_viewNewsProject
+    self.assertEqual('gadget_project_rss_link.html',
+                     form.rss_link_gadget.get_value('gadget_url'))
+    self.assertEqual(
+      [('jio_key', section.getRelativeUrl()),
+       ('url_script', 'WebSection_getNewsRssAccessUrlAsJSON'),
+       ('generate_label', 'News RSS feed')],
+      form.rss_link_gadget.get_value('renderjs_extra'))
+    self.assertEqual('gadget_project_news_reader.html',
+                     form.news_reader_gadget.get_value('gadget_url'))
+    self.assertEqual(
+      [('feed_url',
+        './%s/WebSection_viewNewsListAsRSS?portal_skin=RSS' % section.getId())],
+      form.news_reader_gadget.get_value('renderjs_extra'))
+
+  def test_projects_view_shows_the_project_cards(self):
+    field = self.portal.portal_skins.erp5_web_project \
+                .WebSite_viewProjectListProject.project_list_gadget
+    self.assertEqual('gadget_erp5_page_project_front_page.html',
+                     field.get_value('gadget_url'))
+
+  def test_home_view_gadget_field_default_is_not_empty(self):
+    """Both home views are form_views of GadgetFields only: with an empty
+    default, non-editable mode drops the fields and the view renders blank."""
+    skin = self.portal.portal_skins.erp5_web_project
+    for field in (skin.WebSite_viewProjectListProject.project_list_gadget,
+                  skin.WebSite_viewNewsProject.rss_link_gadget,
+                  skin.WebSite_viewNewsProject.news_reader_gadget):
+      self.assertNotEqual('', field.get_value('default'), field.getId())
+
+  def test_home_views_are_project_views_of_the_app_web_site_only(self):
+    """The views are project_view actions, so erp5js (object_view) never shows
+    them, and their condition keeps them off every other web site."""
+    def getActionIdDict(web_site):
+      action_dict = self.portal.portal_actions.listFilteredActionsFor(web_site)
+      return dict((category, [x['id'] for x in action_dict.get(category, [])])
+                  for category in ('project_view', 'object_view'))
+
+    action_id_dict = getActionIdDict(
+      self.portal.web_site_module.project_management)
+    self.assertEqual(sorted(['project_view_project_list', 'project_view_news']),
+                     sorted(action_id_dict['project_view']))
+    self.assertNotIn('project_view_project_list', action_id_dict['object_view'])
+    self.assertNotIn('project_view_news', action_id_dict['object_view'])
+    other_web_site = self.portal.web_site_module.newContent(
+      portal_type='Web Site')
+    self.assertEqual([], getActionIdDict(other_web_site)['project_view'])
+
+  def test_home_opens_the_access_page_views(self):
+    """The front page controller opens the access page, which finds each view
+    by its action id on the app web site: a rename on either side leaves the
+    home blank with no server-side error."""
     web_site = self.portal.web_site_module.project_management
-    front_page_js = web_site.getDocumentValue(
-      'gadget_erp5_page_project_front_page.js').getTextContent()
-    for text in ('"%s"' % section.getRelativeUrl(),
-                 '"./%s/WebSection_viewNewsListAsRSS?portal_skin=RSS"'
-                 % section.getId(),
-                 '"WebSection_getNewsRssAccessUrlAsJSON"'):
-      self.assertIn(text, front_page_js)
-    front_page_html = web_site.getDocumentValue(
-      'gadget_erp5_page_project_front_page.html').getTextContent()
-    for gadget_url in ('gadget_project_rss_link.html',
-                       'gadget_project_news_reader.html'):
-      self.assertIn('data-gadget-url="%s"' % gadget_url, front_page_html)
+    controller_js = web_site.getDocumentValue(
+      'gadget_erp5_page_project_controller.js').getTextContent()
+    self.assertIn("'page': 'project_access'", controller_js)
+    access_js = web_site.getDocumentValue(
+      'gadget_erp5_page_project_access.js').getTextContent()
+    self.assertIn('"%s"' % web_site.getRelativeUrl(), access_js)
+    action_id_list = [
+      action.getReference() for action in
+      self.portal.portal_types['Web Site'].getActionInformationList()]
+    for action_id in ('project_view_project_list', 'project_view_news'):
+      self.assertIn('"%s"' % action_id, access_js)
+      self.assertIn(action_id, action_id_list)
+
+  def test_access_page_is_served_and_precached(self):
+    web_site = self.portal.web_site_module.project_management
+    url_list = self.portal.WebSection_getWebProjectPrecacheManifestList()
+    for reference in ('gadget_erp5_page_project_access.html',
+                      'gadget_erp5_page_project_access.js'):
+      self.assertNotEqual(None, web_site.getDocumentValue(reference), reference)
+      self.assertIn(reference, url_list)
 
   def test_news_rss_url_endpoint_answers_json(self):
     result = json.loads(
