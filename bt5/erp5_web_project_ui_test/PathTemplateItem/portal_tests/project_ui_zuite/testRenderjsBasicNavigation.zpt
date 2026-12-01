@@ -56,7 +56,22 @@
 <!-- Check panel -->
 <tr>
   <td>waitForElementPresent</td>
- <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Projects' and contains(@href, '#!display_stored_state') and contains(@href, 'n.jio_key=project_module')]</td>
+ <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Home' and contains(@href, '#!display')]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+ <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Projects' and contains(@href, '#!display') and contains(@href, 'n.page=project_access') and contains(@href, 'n.view=0')]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+ <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='News' and contains(@href, '#!display') and contains(@href, 'n.page=project_access') and contains(@href, 'n.view=1')]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+ <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='All Projects' and contains(@href, '#!display_stored_state') and contains(@href, 'n.jio_key=project_module')]</td>
   <td></td>
 </tr>
 <tr>
@@ -89,15 +104,45 @@
  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Logout' and contains(@href, '#!display') and contains(@href, 'n.page=logout')]</td>
   <td></td>
 </tr>
-<!-- News on the front page: RSS link and reader -->
+<!-- Home views: Projects by default, News from the panel -->
 <tr>
   <td>waitForElementPresent</td>
-  <td>//div[@class='front-news']//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_project_rss_link.html']//button[text()='News RSS feed']</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_header.html']//a[@data-i18n='Projects']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='News']</td>
   <td></td>
 </tr>
 <tr>
   <td>waitForElementPresent</td>
-  <td>//div[@class='front-news-list']//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_project_news_reader.html']/*[self::p or self::section]</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_header.html']//a[@data-i18n='News']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_project_rss_link.html']//button[text()='News RSS feed']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_project_news_reader.html']/*[self::p or self::section]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementNotPresent</td>
+  <td>//div[@class='front-project-list']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Projects']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@class='front-project-list']//div[@class='project-title']//span[text()='test-project']</td>
   <td></td>
 </tr>
 <!-- Check project present -->
