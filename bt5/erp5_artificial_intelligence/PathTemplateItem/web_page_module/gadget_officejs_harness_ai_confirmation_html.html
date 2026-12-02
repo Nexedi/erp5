@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta http-equiv="Content-type" content="text/html; charset=utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title></title>
+
+    <!-- renderjs -->
+    <script src="rsvp.js"></script>
+    <script src="renderjs.js"></script>
+
+    <!-- custom script -->
+    <link rel="stylesheet" type="text/css" href="gadget_officejs_harness_ai_confirmation.css">
+    <script src="gadget_officejs_harness_ai_confirmation.js"></script>
+
+  </head>
+  <body>
+    <dialog class="harness-ai-confirmation">
+      <div class="harness-ai-confirmation-header">&#9888; Confirmation needed</div>
+      <div class="harness-ai-confirmation-body">
+        <p class="harness-ai-confirmation-title"></p>
+        <pre class="harness-ai-confirmation-detail"></pre>
+      </div>
+      <div class="harness-ai-confirmation-button-list">
+        <button type="button" data-confirmation-choice="refuse">Refuse</button>
+        <button type="button" data-confirmation-choice="once">Allow once</button>
+        <button type="button" data-confirmation-choice="task">Allow for this task</button>
+      </div>
+    </dialog>
+  </body>
+</html>
