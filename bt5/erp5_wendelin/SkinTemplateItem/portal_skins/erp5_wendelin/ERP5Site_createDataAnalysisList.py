@@ -191,6 +191,16 @@ for movement in portal_catalog(query = query):
                 item_project_relative_url=delivery.getDestinationProject(),
                 item_source_relative_url=delivery.getSource())
 
+            # Attempt to share a single Status Configuration across multiple Data Analysis Lines.
+            if item_type == "Status Configuration":
+              for data_analysis_line in data_analysis.contentValues():
+                for aggregate in data_analysis_line.getAggregateValueList():
+                  if aggregate.getPortalType() == item_type:
+                    item = aggregate
+                    break
+                if item is not None:
+                  break
+
           elif item_type != "Data Array Line":
             item_query_dict = dict(
               portal_type=item_type,
