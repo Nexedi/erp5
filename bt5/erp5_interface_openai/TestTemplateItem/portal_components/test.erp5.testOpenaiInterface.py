@@ -269,7 +269,8 @@ class TestOpenaiConnector(ERP5TypeTestCase):
       sent_payload = json.loads(rsps.calls[0].request.body)
 
     self.assertEqual(call_url, self.base_url + "/responses")
-    self.assertEqual(sent_payload["input"], [{"role": "user", "content": "Hi"}])
+    self.assertEqual(
+      sent_payload["input"], [{"type": "message", "role": "user", "content": "Hi"}])
     # The Responses tool shape is flat. The shape has no "function" key.
     self.assertEqual(sent_payload["tools"], [{
       "type": "function", "name": "get_weather",
