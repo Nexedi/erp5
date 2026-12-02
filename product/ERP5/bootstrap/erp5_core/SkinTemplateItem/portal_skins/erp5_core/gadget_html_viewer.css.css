@@ -2,6 +2,7 @@ div[data-gadget-url$="gadget_html_viewer.html"] {
   display: block;
   word-wrap: break-word;
   font-family: 'Open Sans', Helvetica, Arial, sans-serif;
+  overflow: auto;
 }
 div[data-gadget-url$="gadget_html_viewer.html"] canvas,
 div[data-gadget-url$="gadget_html_viewer.html"] img,
