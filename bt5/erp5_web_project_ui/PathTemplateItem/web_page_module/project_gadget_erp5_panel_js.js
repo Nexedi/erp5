@@ -165,7 +165,6 @@
             return RSVP.all([
               context.getUrlForList([
                 {command: 'display'},
-                {command: 'display', options: {page: "project_access", view: 0}},
                 {command: 'display', options: {page: "project_access", view: 1}},
                 {command: 'display_stored_state', options: {jio_key: "project_module"}},
                 {command: 'display_stored_state', options: {jio_key: "task_module"}},
@@ -178,7 +177,6 @@
               context.getTranslationList([
                 'Editable',
                 'Home',
-                'Projects',
                 'News',
                 'All Projects',
                 'Tasks',
@@ -199,7 +197,6 @@
               li_element,
               icon_and_key_list = [
                 'home', null,
-                'th-large', null,
                 'rss', null,
                 'th-list', null,
                 'tasks', null,
