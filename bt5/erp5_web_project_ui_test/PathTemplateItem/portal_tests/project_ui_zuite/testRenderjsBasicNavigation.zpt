@@ -61,11 +61,6 @@
 </tr>
 <tr>
   <td>assertElementPresent</td>
- <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Projects' and contains(@href, '#!display') and contains(@href, 'n.page=project_access') and contains(@href, 'n.view=0')]</td>
-  <td></td>
-</tr>
-<tr>
-  <td>assertElementPresent</td>
  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='News' and contains(@href, '#!display') and contains(@href, 'n.page=project_access') and contains(@href, 'n.view=1')]</td>
   <td></td>
 </tr>
@@ -104,7 +99,7 @@
  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Logout' and contains(@href, '#!display') and contains(@href, 'n.page=logout')]</td>
   <td></td>
 </tr>
-<!-- Home views: Projects by default, News from the panel -->
+<!-- Home views: Projects by default, News from the panel, Home back to Projects -->
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_header.html']//a[@data-i18n='Projects']</td>
@@ -137,7 +132,7 @@
 </tr>
 <tr>
   <td>click</td>
-  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Projects']</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='Home']</td>
   <td></td>
 </tr>
 <tr>
