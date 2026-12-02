@@ -18,7 +18,7 @@
       return this.redirect({
         'command': 'display',
         'options': {
-          'page': 'project_front_page',
+          'page': 'project_access',
           'editable': undefined
         }
       });
