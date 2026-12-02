@@ -18,6 +18,30 @@
     });
   }
 
+  function compareCaseSummary(case_summary_dict, baseline_case_summary_dict) {
+    var all_case_id_list = Object.keys(case_summary_dict),
+      case_id_list = all_case_id_list.filter(function (case_id) {
+        var baseline = baseline_case_summary_dict[case_id];
+        return baseline && !case_summary_dict[case_id].blocked_count && !baseline.blocked_count;
+      });
+    function getMean(summary_dict, key) {
+      return case_id_list.reduce(function (total, case_id) {
+        return total + summary_dict[case_id][key];
+      }, 0) / case_id_list.length;
+    }
+    if (!case_id_list.length) {
+      return {case_count: 0, skipped_count: all_case_id_list.length};
+    }
+    return {
+      case_count: case_id_list.length,
+      skipped_count: all_case_id_list.length - case_id_list.length,
+      pass_rate: getMean(case_summary_dict, "pass_rate"),
+      baseline_pass_rate: getMean(baseline_case_summary_dict, "pass_rate"),
+      total_tokens: getMean(case_summary_dict, "total_tokens"),
+      baseline_total_tokens: getMean(baseline_case_summary_dict, "total_tokens")
+    };
+  }
+
   rJS(window)
     .declareAcquiredMethod("updateHeader", "updateHeader")
     .declareAcquiredMethod("getUrlFor", "getUrlFor")
@@ -29,11 +53,13 @@
       var progress = argument_list[0];
       this.repeat = progress.repeat;
       if (progress.state === "running") {
+        this.running_case_id = progress.case_id;
         return this.setCaseStatus(progress.case_id, "eval-running",
           "Running " + (progress.repeat_index + 1) + "/" + progress.repeat);
       }
+      this.running_case_id = null;
       this.case_summary_dict[progress.case_id] = progress.case_summary;
-      return this.showCaseStatus(progress.case_id);
+      return this.showCaseStatus(progress.case_id, this.stop_requested);
     })
 
     .declareMethod("setCaseStatus", function (case_id, class_name, text) {
@@ -164,21 +190,35 @@
         })
         .push(function (url_list_list) {
           var run_summary = run_report ? run_report.run_summary : null,
-            baseline_summary = baseline_report ? baseline_report.run_summary : {};
+            comparison = run_report && baseline_report ?
+                compareCaseSummary(run_report.case_summary_dict, baseline_report.case_summary_dict) : null;
           domsugar(gadget.element.querySelector(".eval-summary"), run_summary ? [
             domsugar("p", [
               "Model " + (run_report.model || "?") + ": " + run_summary.pass_count + "/" +
                 run_summary.completed_count + " passed (" + Math.round(run_summary.pass_rate * 100) + "%)",
-              formatDelta(run_summary.pass_rate * 100,
-                baseline_summary.pass_rate === undefined ? undefined : baseline_summary.pass_rate * 100),
               run_summary.blocked_count ? domsugar("span", {
                 "class": "eval-flag",
                 text: ", " + run_summary.blocked_count + " not finished (timeout or LLM server error)"
               }) : null,
               ", " + run_summary.llm_call_count + " LLM calls, " + run_summary.total_tokens + " tokens",
-              formatDelta(run_summary.total_tokens, baseline_summary.total_tokens, true),
               ", " + (run_summary.duration_ms / 1000).toFixed(0) + "s."
-            ])
+            ]),
+            comparison ? domsugar("p", comparison.case_count ? [
+              "Compared with the baseline on " + comparison.case_count + " case(s): pass rate " +
+                Math.round(comparison.pass_rate * 100) + "%",
+              formatDelta(Math.round(comparison.pass_rate * 100), Math.round(comparison.baseline_pass_rate * 100)),
+              ", " + Math.round(comparison.total_tokens) + " tokens per run",
+              formatDelta(Math.round(comparison.total_tokens), Math.round(comparison.baseline_total_tokens), true),
+              comparison.skipped_count ? domsugar("span", {
+                "class": "eval-flag",
+                text: ", " + comparison.skipped_count + " case(s) not compared (not in the baseline or not finished)"
+              }) : null
+            ] : [
+              domsugar("span", {
+                "class": "eval-flag",
+                text: "No case to compare with the baseline (not in the baseline or not finished)."
+              })
+            ]) : null
           ] : []);
           domsugar(gadget.element.querySelector(".eval-result-table tbody"), run_summary ?
               Object.keys(run_report.case_summary_dict).map(function (case_id, index) {
@@ -217,12 +257,36 @@
                   cell("repeat_blocked_count"),
                   cell("retry_count"),
                   cell("duration_ms", 1, 1000),
-                  domsugar("td", {text: summary.failed_check_list.join("; ")}),
+                  domsugar("td", summary.failed_check_list.map(function (failed_check) {
+                    return domsugar("div", {text: failed_check});
+                  })),
                   domsugar("td", url_list_list[index].map(function (url, i) {
                     return domsugar("a", {href: url, text: "#" + (i + 1) + " "});
                   }))
                 ]);
               }) : []);
+        });
+    })
+
+    .declareMethod("stopEvaluation", function () {
+      var gadget = this;
+      gadget.stop_requested = true;
+      gadget.element.querySelector("button[name='stop']").disabled = true;
+      return gadget.evaluator.stop()
+        .push(function () {
+          return RSVP.all(gadget.case_id_list.filter(function (case_id) {
+            return case_id !== gadget.running_case_id;
+          }).map(function (case_id) {
+            return gadget.showCaseStatus(case_id, true);
+          }));
+        })
+        .push(function () {
+          return gadget.notifySubmitted({
+            message: gadget.running_case_id ?
+                "Stopping: " + gadget.running_case_id + " is finished first, the next cases are not run" :
+                "Stopping: the next cases are not run",
+            status: "success"
+          });
         });
     })
 
@@ -240,6 +304,9 @@
         return gadget.notifySubmitted({message: "Select at least one case", status: "error"});
       }
       gadget.case_summary_dict = {};
+      gadget.case_id_list = case_id_list;
+      gadget.running_case_id = null;
+      gadget.stop_requested = false;
       gadget.repeat = undefined;
       return gadget.changeState({run_id: ""})
         .push(function () {
@@ -285,7 +352,7 @@
         return this.runEvaluation();
       }
       if (evt.target.name === "stop") {
-        return this.evaluator.stop();
+        return this.stopEvaluation();
       }
     }, false, false)
 

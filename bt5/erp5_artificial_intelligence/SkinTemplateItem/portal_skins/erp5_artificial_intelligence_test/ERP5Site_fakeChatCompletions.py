@@ -777,6 +777,16 @@ def reply_to_user_message():
     return [text_chunk('Skill listing detected: %s, full instructions leaked: %s' % (
         skill_listing_found, full_instructions_leaked))]
 
+  # testOfficeJSHarnessAIConfiguration.zpt: the items of the harness
+  # configuration in use are in the system prompt and the tool definitions.
+  if 'check for harness rule' in text:
+    system_text_list = [message_text(m) for m in message_list if m.get('role') == 'system']
+    rule_found = any('HARNESS-RULE-MARKER' in t for t in system_text_list)
+    tool_found = any('HARNESS-TOOL-MARKER' in ((tool.get('function') or {}).get('description') or '')
+                     for tool in tool_list)
+    return [text_chunk('Harness rule in system prompt: %s, in tool definition: %s' % (
+        rule_found, tool_found))]
+
   # testOfficeJSHarnessAIEvaluation.zpt: the "no_tool_needed" case of the
   # evaluation case list.
   if 'what is the capital of france' in text:

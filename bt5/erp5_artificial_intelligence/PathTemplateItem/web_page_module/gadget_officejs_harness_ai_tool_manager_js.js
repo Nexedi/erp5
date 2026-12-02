@@ -298,6 +298,7 @@
     .declareAcquiredMethod("getDefinedToolList", "getDefinedToolList")
     .declareAcquiredMethod("storeDefinedTool", "storeDefinedTool")
     .declareAcquiredMethod("notifyToolResult", "notifyToolResult")
+    .declareAcquiredMethod("getHarnessConfiguration", "getHarnessConfiguration")
 
     .declareMethod('render', function (options) {
       var gadget = this;
@@ -355,6 +356,15 @@
         .push(function (entry_list) {
           entry_list.forEach(function (entry) {
             gadget.tool_list.push(entry);
+          });
+          return gadget.getHarnessConfiguration();
+        })
+        .push(function (configuration) {
+          gadget.tool_list.forEach(function (tool) {
+            var definition = configuration.tool_definition_dict[tool.definition.name];
+            if (definition) {
+              tool.definition = Object.assign({}, tool.definition, definition, {name: tool.definition.name});
+            }
           });
         });
     })

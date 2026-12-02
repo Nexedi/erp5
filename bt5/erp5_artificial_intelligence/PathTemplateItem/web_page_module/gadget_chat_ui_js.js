@@ -59,42 +59,6 @@
     };
   }
 
-  function traceToMessageList(trace) {
-    var message_list = [];
-    trace.forEach(function (entry, index) {
-      var next_index = index + 1;
-      if (entry.role !== "assistant" || !entry.tool_calls || !entry.tool_calls.length) {
-        return;
-      }
-      while (next_index < trace.length && trace[next_index].role !== "assistant") {
-        next_index += 1;
-      }
-      message_list.push({
-        role: "assistant",
-        content: "",
-        tool_calls: entry.tool_calls
-      });
-      entry.tool_calls.forEach(function (tool_call) {
-        var result = trace.slice(index + 1, next_index).filter(function (message) {
-          return message.role === "tool" && message.tool_call_id === tool_call.id;
-        })[0];
-        message_list.push({
-          role: "tool",
-          tool_call_id: tool_call.id,
-          name: tool_call["function"].name,
-          // Without a stored result (the task was cancelled or failed while
-          // it ran, or it was not run at the turn limit), servers reject the
-          // tool call: say it was not run.
-          content: result ? result.content :
-              "Not run: the task stopped before this tool call returned a result.",
-          cache_id: result ? result.cache_id : undefined
-        });
-      });
-    });
-    return message_list;
-  }
-
-
   // execution_plan: the last plan stored with an answer, or null.
   function postListToHistory(post_list, summarized_before_int_index) {
     var history = { message_list: [], cut_list: [], execution_plan: null },
@@ -110,7 +74,7 @@
       var message = postToMessage(post);
       if (post.response) {
         history.message_list = history.message_list.concat(
-          traceToMessageList(JSON.parse(post.tool_message_list || "[]"))
+          window.ChatTrace.traceToMessageList(JSON.parse(post.tool_message_list || "[]"))
         );
       } else if (index === 0 || kept_list[index - 1].response) {
         history.cut_list.push({ index: history.message_list.length, int_index: post.int_index || 0 });
@@ -318,13 +282,11 @@
   // The error that stopped a task, from the "error" entry of its trace:
   // shown under the answer, as it is not part of the answer text.
   function getErrorDom(tool_message_list) {
-    var i;
-    for (i = tool_message_list.length - 1; i >= 0; i -= 1) {
-      if (tool_message_list[i].name === "error") {
-        return domsugar("div", { "class": "post-error" }, [tool_message_list[i].content || ""]);
-      }
+    var error_note = window.ChatTrace.getErrorNote(tool_message_list);
+    if (!error_note) {
+      return null;
     }
-    return null;
+    return domsugar("div", { "class": "post-error" }, [error_note.content || ""]);
   }
 
   // Shows the elements given by the tools (eg. the iframe of the visualisation tool)

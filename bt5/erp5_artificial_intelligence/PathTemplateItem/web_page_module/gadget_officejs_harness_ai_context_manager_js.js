@@ -232,8 +232,8 @@
               if (option_dict.show_note) {
                 return gadget.notifyContextNote({
                   role: "note",
-                  name: "compact_history",
-                  content: "Conversation getting long - summarizing " + old_message_list.length +
+                  name: window.ChatTrace.NOTE.COMPACT_HISTORY,
+                  content: window.ChatTrace.COMPACTION_NOTE_PREFIX + " - summarizing " + old_message_list.length +
                     " older message(s) to free up context..."
                 });
               }
@@ -297,7 +297,7 @@
                   if (option_dict.show_note) {
                     return gadget.notifyContextNote({
                       role: "note",
-                      name: "compact_history",
+                      name: window.ChatTrace.NOTE.COMPACT_HISTORY,
                       content: "Summarizing the older messages failed (" +
                         (e && e.message ? e.message : String(e)) + ") - continuing with the full history."
                     });

@@ -131,9 +131,6 @@
           "Create a reusable tool named vat_price_eval that takes the parameters net (a price without VAT) and rate (the VAT rate in percent), both required, and returns the price with VAT.",
           "Use vat_price_eval to compute the prices with VAT of: 120 at 20%, 75.5 at 5.5%, and 300 at 0%. Round them to 2 decimals and answer with only a JSON array of the three prices, in this order."
         ],
-        "cleanup_defined_tool_list": [
-          "vat_price_eval"
-        ],
         "check_list": [
           {
             "type": "defined_tool",
@@ -374,8 +371,6 @@
     TASK_VIEW_URL = "gadget_officejs_harness_ai_artificial_task_view.html",
     RUN_PORTAL_TYPE = "Artificial Evaluation Run",
     DEFAULT_TIMEOUT_MS = 600000,
-    REPEAT_BLOCKED_PATTERN = /^Not run: (you already made this exact call|the same call was repeated)/,
-    TOOL_ERROR_PATTERN = /^(Error|ERROR)\b/,
     BLOCKED_ERROR_PATTERN = /LLM \d{3} error|failed to fetch|network\s*error|connection was lost|load failed/i;
 
   // "/body/flags" is a regular expression (case insensitive by default),
@@ -386,17 +381,6 @@
       return new RegExp(match[1], match[2] || "i");
     }
     return new RegExp(value.replace(/[.*+?\^${}()|\[\]\\]/g, "\\$&"), "i");
-  }
-
-  // The query of the documents having all the given property values.
-  function buildQuery(property_dict) {
-    var query_list = Object.keys(property_dict).map(function (key) {
-      return new SimpleQuery({key: key, type: "simple", value: property_dict[key]});
-    });
-    if (query_list.length === 1) {
-      return query_list[0];
-    }
-    return new ComplexQuery({operator: "AND", type: "complex", query_list: query_list});
   }
 
   // attachment: {file_name, data_url}, {file_name, mime, text}, or a long
@@ -422,77 +406,6 @@
     return new Blob([attachment.text || ""], {type: attachment.mime || "text/plain"});
   }
 
-  function getToolCallList(message_list) {
-    var tool_call_list = [];
-    message_list.forEach(function (message) {
-      (message.tool_calls || []).forEach(function (tool_call) {
-        tool_call_list.push({
-          name: tool_call["function"].name,
-          arguments: tool_call["function"].arguments || "",
-          args: window.ChatToolCommon.parseToolCallArguments(tool_call["function"].arguments || "{}") || {}
-        });
-      });
-      if (message.sub_message_list) {
-        tool_call_list = tool_call_list.concat(getToolCallList(message.sub_message_list));
-      }
-    });
-    return tool_call_list;
-  }
-
-  // The metrics of a processing, from its trace (see the agent).
-  function analyzeTrace(trace) {
-    var metrics = {
-        usage: window.ChatToolCommon.createUsageTotals(),
-        tool_call_count: 0,
-        tool_count_dict: {},
-        tool_error_count: 0,
-        repeat_blocked_count: 0,
-        retry_count: 0,
-        compaction_count: 0,
-        turn_limit: false,
-        error: null
-      },
-      assistant_usage = window.ChatToolCommon.createUsageTotals(),
-      usage_totals = window.ChatToolCommon.createUsageTotals(),
-      has_usage_totals = false;
-    trace.forEach(function (entry) {
-      var content = typeof entry.content === "string" ? entry.content : "";
-      if (entry.role === "assistant") {
-        if (entry.usage) {
-          window.ChatToolCommon.addUsageTotals(assistant_usage, entry.usage);
-        }
-        (entry.tool_calls || []).forEach(function (tool_call) {
-          var name = tool_call["function"].name;
-          metrics.tool_call_count += 1;
-          metrics.tool_count_dict[name] = (metrics.tool_count_dict[name] || 0) + 1;
-        });
-      } else if (entry.role === "tool") {
-        if (REPEAT_BLOCKED_PATTERN.test(content)) {
-          metrics.repeat_blocked_count += 1;
-        } else if (TOOL_ERROR_PATTERN.test(content)) {
-          metrics.tool_error_count += 1;
-        }
-      } else if (entry.role === "note") {
-        if (/_retry$/.test(entry.name)) {
-          metrics.retry_count += 1;
-        } else if (entry.name === "compact_history" && content.indexOf("Conversation getting long") === 0) {
-          metrics.compaction_count += 1;
-        } else if (entry.name === "turn_limit") {
-          metrics.turn_limit = true;
-        } else if (entry.name === "error") {
-          metrics.error = content.split("\n")[0];
-        } else if (entry.name === "usage_totals" && entry.usage_totals) {
-          window.ChatToolCommon.addUsageTotals(usage_totals, entry.usage_totals);
-          has_usage_totals = true;
-        }
-      }
-    });
-    // The usage totals of the task count the compactions and the
-    // sub-agents too, but the agent writes them only when it completes.
-    window.ChatToolCommon.addUsageTotals(metrics.usage, has_usage_totals ? usage_totals : assistant_usage);
-    return metrics;
-  }
-
   function parseJsonAnswer(answer) {
     try {
       return {value: JSON.parse(answer.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""))};
@@ -502,25 +415,22 @@
   }
 
   function matchValue(actual, expected) {
-    if (typeof expected === "number") {
-      return typeof actual === "number" && Math.abs(actual - expected) <= 0.01;
+    function normalizeValue(key, value) {
+      if (typeof value === "number") {
+        return Math.round(value * 100) / 100;
+      }
+      if (typeof value === "string") {
+        return value.trim().toLowerCase();
+      }
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        return Object.keys(value).sort().reduce(function (sorted, sorted_key) {
+          sorted[sorted_key] = value[sorted_key];
+          return sorted;
+        }, {});
+      }
+      return value;
     }
-    if (typeof expected === "string") {
-      return typeof actual === "string" && actual.trim().toLowerCase() === expected.toLowerCase();
-    }
-    if (expected === null || typeof expected === "boolean") {
-      return actual === expected;
-    }
-    if (Array.isArray(expected)) {
-      return Array.isArray(actual) && actual.length === expected.length && expected.every(function (item, i) {
-        return matchValue(actual[i], item);
-      });
-    }
-    return Boolean(actual) && typeof actual === "object" && !Array.isArray(actual) &&
-      Object.keys(actual).length === Object.keys(expected).length &&
-      Object.keys(expected).every(function (key) {
-        return actual.hasOwnProperty(key) && matchValue(actual[key], expected[key]);
-      });
+    return JSON.stringify(actual, normalizeValue) === JSON.stringify(expected, normalizeValue);
   }
 
   function getOutput(result) {
@@ -531,53 +441,110 @@
     })).join("\n");
   }
 
+  function isMatchingToolCall(tool_call, check) {
+    var argument_dict = check.arguments || {},
+      pattern_list = check.argument_pattern_list || [];
+    if (tool_call.name !== check.name) {
+      return false;
+    }
+    if (!Object.keys(argument_dict).every(function (key) {
+        if (argument_dict[key] === "*") {
+          return tool_call.args.hasOwnProperty(key);
+        }
+        return matchValue(tool_call.args[key], argument_dict[key]);
+      })) {
+      return false;
+    }
+    return pattern_list.every(function (pattern) {
+      return toRegExp(pattern).test(tool_call.arguments);
+    });
+  }
+
+  function truncate(text, max_length) {
+    text = String(text).replace(/\s+/g, " ").trim();
+    return text.length > max_length ? text.slice(0, max_length) + "..." : text;
+  }
+
   function runCheck(check, result) {
-    var count, json, tool;
+    var count, json, tool, required_list, match, call_list, text;
     switch (check.type) {
     case "output_contains":
-      return toRegExp(check.value).test(getOutput(result));
     case "output_not_contains":
-      return !toRegExp(check.value).test(getOutput(result));
     case "answer_contains":
-      return toRegExp(check.value).test(result.answer);
     case "answer_not_contains":
-      return !toRegExp(check.value).test(result.answer);
+      text = check.type.indexOf("output_") === 0 ? getOutput(result) : result.answer;
+      match = toRegExp(check.value).exec(text);
+      if (/_not_contains$/.test(check.type)) {
+        return {ok: !match, actual: match ? "found: " + truncate(match[0], 100) : ""};
+      }
+      return {ok: Boolean(match), actual: match ? "" : "not found in: " + truncate(text, 150)};
     case "answer_json":
       json = parseJsonAnswer(result.final_answer);
-      return Boolean(json) && matchValue(json.value, check.value);
+      if (!json) {
+        return {ok: false, actual: "not only JSON: " + truncate(result.final_answer, 150)};
+      }
+      return {ok: matchValue(json.value, check.value), actual: "got: " + truncate(JSON.stringify(json.value), 200)};
     case "tool_called":
       count = result.metrics.tool_count_dict[check.name] || 0;
-      return count >= (check.min || 1) && (check.max === undefined || count <= check.max);
+      return {
+        ok: count >= (check.min || 1) && (check.max === undefined || count <= check.max),
+        actual: "called " + count + " time(s)"
+      };
     case "tool_called_with":
-      count = result.tool_call_list.filter(function (tool_call) {
-        return tool_call.name === check.name &&
-          Object.keys(check.arguments || {}).every(function (key) {
-            return check.arguments[key] === "*" ? tool_call.args.hasOwnProperty(key) :
-                matchValue(tool_call.args[key], check.arguments[key]);
-          }) &&
-          (check.argument_pattern_list || []).every(function (pattern) {
-            return toRegExp(pattern).test(tool_call.arguments);
-          });
+      call_list = result.tool_call_list.filter(function (tool_call) {
+        return tool_call.name === check.name;
+      });
+      count = call_list.filter(function (tool_call) {
+        return isMatchingToolCall(tool_call, check);
       }).length;
-      return count >= (check.min || 1);
+      return {
+        ok: count >= (check.min || 1),
+        actual: count + " of " + call_list.length + " call(s) match" + (call_list.length ? ", arguments: " +
+          call_list.map(function (tool_call) {
+            return truncate(tool_call.arguments, 100);
+          }).join(" ; ") : "")
+      };
     case "tool_not_called":
-      return check.name ? !result.metrics.tool_count_dict[check.name] : result.metrics.tool_call_count === 0;
+      call_list = result.tool_call_list.filter(function (tool_call) {
+        return !check.name || tool_call.name === check.name;
+      });
+      return {
+        ok: !call_list.length,
+        actual: "called: " + call_list.map(function (tool_call) {
+          return tool_call.name;
+        }).join(", ")
+      };
     case "defined_tool":
       tool = result.state.defined_tool_dict[check.name];
-      return Boolean(tool) && (check.required || []).every(function (key) {
-        return ((tool.parameters || {}).required || []).indexOf(key) !== -1;
-      });
+      if (!tool) {
+        return {ok: false, actual: "tool not defined"};
+      }
+      required_list = (tool.parameters || {}).required || [];
+      return {
+        ok: (check.required || []).every(function (key) {
+          return required_list.indexOf(key) !== -1;
+        }),
+        actual: "parameters: " + truncate(JSON.stringify(tool.parameters), 200)
+      };
     case "execution_plan":
-      return result.state.plan_step_list.length >= (check.min_steps || 1) &&
-        result.state.plan_step_list.every(function (step) {
-          return step.status === "done";
-        });
+      return {
+        ok: result.state.plan_step_list.length >= (check.min_steps || 1) &&
+          result.state.plan_step_list.every(function (step) {
+            return step.status === "done";
+          }),
+        actual: result.state.plan_step_list.length ? "steps: " + result.state.plan_step_list.map(function (step) {
+          return step.status;
+        }).join(", ") : "no execution plan"
+      };
     case "max_llm_calls":
-      return result.metrics.usage.call_count <= check.value;
+      return {ok: result.metrics.usage.call_count <= check.value, actual: result.metrics.usage.call_count + " LLM call(s)"};
     case "no_error":
-      return result.end_message === "Completed" && !result.metrics.error;
+      return {
+        ok: result.end_message === "Completed" && !result.metrics.error,
+        actual: result.end_message + (result.metrics.error ? ": " + truncate(result.metrics.error, 150) : "")
+      };
     case "no_turn_limit":
-      return !result.metrics.turn_limit;
+      return {ok: !result.metrics.turn_limit, actual: "turn limit reached"};
     default:
       throw new Error("Unknown check type: " + check.type);
     }
@@ -627,8 +594,10 @@
       summary.duration_ms += case_result.duration_ms;
       summary.task_id_list.push(case_result.task_id);
       case_result.check_result_list.forEach(function (check_result) {
-        if (!check_result.ok && summary.failed_check_list.indexOf(check_result.description) === -1) {
-          summary.failed_check_list.push(check_result.description);
+        var failed_check = "#" + (case_result.repeat_index + 1) + " " + check_result.description +
+          (check_result.actual ? " => " + check_result.actual : "");
+        if (!check_result.ok && summary.failed_check_list.indexOf(failed_check) === -1) {
+          summary.failed_check_list.push(failed_check);
         }
       });
       if (case_result.end_message !== "Completed" &&
@@ -717,7 +686,7 @@
     // The stored runs, the latest first.
     .declareMethod("getRunList", function () {
       return this.jio_allDocs({
-        query: buildQuery({portal_type: RUN_PORTAL_TYPE}),
+        query: new SimpleQuery({key: "portal_type", type: "simple", value: RUN_PORTAL_TYPE}),
         select_list: ["title", "date", "model", "status", "pass_count", "run_count"],
         sort_on: [["date", "descending"]]
       })
@@ -749,59 +718,56 @@
         });
     })
 
-    .declareMethod("removeDefinedToolList", function (name_list) {
+    .declareMethod("cleanDefinedToolList", function (name_list, kept_id_list) {
       var gadget = this;
-      return RSVP.all((name_list || []).map(function (name) {
-        return gadget.jio_allDocs({
-          query: buildQuery({portal_type: "Web Script", reference: name}),
-          select_list: []
-        })
-          .push(function (result) {
-            return RSVP.all((result.data.rows || []).map(function (row) {
-              return gadget.jio_remove(row.id);
-            }));
-          });
-      }));
+      return gadget.jio_allDocs({
+        query: new SimpleQuery({key: "portal_type", type: "simple", value: "Web Script"}),
+        select_list: ["reference"]
+      })
+        .push(function (result) {
+          return RSVP.all(result.data.rows.filter(function (row) {
+            return name_list.indexOf(row.value.reference) !== -1 ||
+              (kept_id_list && kept_id_list.indexOf(row.id) === -1);
+          }).map(function (row) {
+            return gadget.jio_remove(row.id);
+          }));
+        });
     })
 
     // The final answer and the trace of the task.
     .declareMethod("readTaskResult", function (task_id) {
-      var gadget = this;
+      var gadget = this,
+        row_list;
       return gadget.jio_allDocs({
-        query: buildQuery({portal_type: "Artificial Task Line", parent_relative_url: task_id}),
-        select_list: ["text_content", "response", "int_index"]
+        query: new ComplexQuery({operator: "AND", type: "complex", query_list: [
+          new SimpleQuery({key: "portal_type", type: "simple", value: "Artificial Task Line"}),
+          new SimpleQuery({key: "parent_relative_url", type: "simple", value: task_id}),
+          new SimpleQuery({key: "response", type: "simple", value: true})
+        ]}),
+        select_list: ["text_content"],
+        sort_on: [["int_index", "ascending"]]
       })
         .push(function (result) {
-          var row_list = (result.data.rows || []).filter(function (row) {
-            return row.value.response;
-          }).sort(function (a, b) {
-            return (a.value.int_index || 0) - (b.value.int_index || 0);
-          });
-          return new RSVP.Queue(RSVP.all(row_list.map(function (row) {
+          row_list = result.data.rows || [];
+          return RSVP.all(row_list.map(function (row) {
             return gadget.jio_getAttachment(row.id, "trace", {format: "text"})
               .push(function (text) {
                 return JSON.parse(text || "[]");
               }, function () {
                 return [];
               });
-          })))
-            .push(function (trace_list) {
-              var answer = row_list.length ? row_list[row_list.length - 1].value.text_content || "" : "",
-                prefix = (trace_list[trace_list.length - 1] || []).filter(function (entry) {
-                  return entry.role === "assistant" && entry.tool_calls && entry.tool_calls.length &&
-                    typeof entry.content === "string" && entry.content.trim();
-                }).map(function (entry) {
-                  return entry.content.trim() + "\n\n";
-                }).join("");
-              return {
-                answer: answer,
-                final_answer: answer.indexOf(prefix) === 0 ? answer.slice(prefix.length) : answer,
-                trace: [].concat.apply([], trace_list),
-                response_id_list: row_list.map(function (row) {
-                  return row.id;
-                })
-              };
-            });
+          }));
+        })
+        .push(function (trace_list) {
+          var answer = row_list.length ? row_list[row_list.length - 1].value.text_content || "" : "";
+          return {
+            answer: answer,
+            final_answer: window.ChatTrace.getFinalAnswer(answer, trace_list[trace_list.length - 1] || []),
+            trace: [].concat.apply([], trace_list),
+            response_id_list: row_list.map(function (row) {
+              return row.id;
+            })
+          };
         });
     })
 
@@ -812,7 +778,10 @@
         return check.type === "defined_tool";
       }).map(function (check) {
         return gadget.jio_allDocs({
-          query: buildQuery({portal_type: "Web Script", reference: check.name}),
+          query: new ComplexQuery({operator: "AND", type: "complex", query_list: [
+            new SimpleQuery({key: "portal_type", type: "simple", value: "Web Script"}),
+            new SimpleQuery({key: "reference", type: "simple", value: check.name})
+          ]}),
           select_list: ["parameters"]
         })
           .push(function (result) {
@@ -825,36 +794,37 @@
           });
       })))
         .push(function () {
-          if (!check_list.some(function (check) {
+          if (!response_id_list.length || !check_list.some(function (check) {
               return check.type === "execution_plan";
             })) {
             return;
           }
           return gadget.jio_allDocs({
-            query: buildQuery({portal_type: "Artificial Task Execution Plan"}),
-            select_list: ["follow_up_relative_url"]
+            query: new ComplexQuery({operator: "AND", type: "complex", query_list: [
+              new SimpleQuery({key: "portal_type", type: "simple", value: "Artificial Task Execution Plan"}),
+              new ComplexQuery({operator: "OR", type: "complex", query_list: response_id_list.map(function (id) {
+                return new SimpleQuery({key: "follow_up_relative_url", type: "simple", value: id});
+              })})
+            ]}),
+            select_list: [],
+            sort_on: [["date", "descending"]],
+            limit: [0, 1]
           })
             .push(function (result) {
-              var plan_row_list = (result.data.rows || []).filter(function (row) {
-                return response_id_list.indexOf(row.value.follow_up_relative_url) !== -1;
-              }).sort(function (a, b) {
-                return response_id_list.indexOf(a.value.follow_up_relative_url) -
-                  response_id_list.indexOf(b.value.follow_up_relative_url);
-              });
-              if (!plan_row_list.length) {
+              var plan_row = (result.data.rows || [])[0];
+              if (!plan_row) {
                 return;
               }
               return gadget.jio_allDocs({
-                query: buildQuery({
-                  portal_type: "Artificial Task Execution Plan Line",
-                  parent_relative_url: plan_row_list[plan_row_list.length - 1].id
-                }),
-                select_list: ["text_content", "int_index"]
+                query: new ComplexQuery({operator: "AND", type: "complex", query_list: [
+                  new SimpleQuery({key: "portal_type", type: "simple", value: "Artificial Task Execution Plan Line"}),
+                  new SimpleQuery({key: "parent_relative_url", type: "simple", value: plan_row.id})
+                ]}),
+                select_list: ["text_content"],
+                sort_on: [["int_index", "ascending"]]
               })
                 .push(function (line_result) {
-                  state.plan_step_list = (line_result.data.rows || []).sort(function (a, b) {
-                    return (a.value.int_index || 0) - (b.value.int_index || 0);
-                  }).map(function (row) {
+                  state.plan_step_list = (line_result.data.rows || []).map(function (row) {
                     return window.ChatToolCommon.parseToolCallArguments(row.value.text_content || "{}") || {};
                   });
                 });
@@ -880,30 +850,49 @@
         check_list,
         task_element,
         task_id,
+        agent,
         start_time,
         case_result,
-        case_error;
+        case_error,
+        web_script_id_list;
 
       function resolve(text) {
         return text.replace(/\{\{app_url\}\}/g, app_url);
       }
 
-      function postPrompt(index) {
-        var attachment = index === 0 ? eval_case.attachment : null;
+      function postPrompt(index, chat_ui) {
+        var attachment = index === 0 ? eval_case.attachment : null,
+          blob = attachment ? getAttachmentBlob(attachment) : null,
+          post = {
+            date: new Date().toISOString(),
+            text: resolve(prompt_list[index]),
+            response: false,
+            author_title: "",
+            attachment_name: attachment ? attachment.file_name : ""
+          };
         return gadget.jio_post({
           portal_type: "Artificial Task Line",
           parent_relative_url: task_id,
-          text_content: resolve(prompt_list[index]),
+          text_content: post.text,
           int_index: 2 * index,
           response: false,
           author_title: "",
-          attachment_name: attachment ? attachment.file_name : "",
-          date: date
+          attachment_name: post.attachment_name,
+          date: post.date
         })
           .push(function (task_line_id) {
-            if (attachment) {
-              return gadget.jio_putAttachment(task_line_id, "file", getAttachmentBlob(attachment));
+            if (blob) {
+              return gadget.jio_putAttachment(task_line_id, "file", blob)
+                .push(function () {
+                  return jIO.util.readBlobAsDataURL(blob);
+                })
+                .push(function (evt) {
+                  post.attachment_link = evt.target.result;
+                });
             }
+          })
+          .push(function () {
+            return chat_ui.appendPost(post);
           });
       }
 
@@ -920,14 +909,29 @@
             return;
           })
           .push(function () {
-            return gadget.removeDefinedToolList(eval_case.cleanup_defined_tool_list);
+            if (web_script_id_list) {
+              return gadget.cleanDefinedToolList([], web_script_id_list);
+            }
           });
       }
 
       gadget.current_case = eval_case;
       check_list =JSON.parse(resolve(JSON.stringify(eval_case.check_list)));
-      return gadget.removeDefinedToolList(eval_case.cleanup_defined_tool_list)
+      return gadget.cleanDefinedToolList(check_list.filter(function (check) {
+        return check.type === "defined_tool";
+      }).map(function (check) {
+        return check.name;
+      }))
         .push(function () {
+          return gadget.jio_allDocs({
+            query: new SimpleQuery({key: "portal_type", type: "simple", value: "Web Script"}),
+            select_list: []
+          });
+        })
+        .push(function (result) {
+          web_script_id_list = result.data.rows.map(function (row) {
+            return row.id;
+          });
           return gadget.jio_post({
             portal_type: "Artificial Task",
             parent_relative_url: "artificial_task_module",
@@ -941,9 +945,6 @@
         })
         .push(function (id) {
           task_id = id;
-          return postPrompt(0);
-        })
-        .push(function () {
           return gadget.jio_get(task_id);
         })
         .push(function (doc) {
@@ -960,14 +961,16 @@
                 });
             });
         })
-        .push(function (agent) {
+        .push(function (result) {
+          agent = result;
+          return agent.getDeclaredGadget("gadget_chat_ui");
+        })
+        .push(function (chat_ui) {
           var turn_queue = new RSVP.Queue();
           prompt_list.forEach(function (prompt, index) {
             turn_queue
               .push(function () {
-                if (index) {
-                  return postPrompt(index);
-                }
+                return postPrompt(index, chat_ui);
               })
               .push(function () {
                 return agent.runTask();
@@ -1002,7 +1005,7 @@
               return gadget.readTaskState(check_list, task_result.response_id_list);
             })
             .push(function (state) {
-              var metrics = analyzeTrace(task_result.trace),
+              var metrics = window.ChatTrace.analyzeTrace(task_result.trace),
                 check_result_list,
                 ok_count,
                 result;
@@ -1015,14 +1018,11 @@
                 final_answer: task_result.final_answer,
                 metrics: metrics,
                 end_message: end_message,
-                tool_call_list: getToolCallList(task_result.trace),
+                tool_call_list: window.ChatTrace.getToolCallList(task_result.trace),
                 state: state
               };
               check_result_list = check_list.map(function (check) {
-                return {
-                  description: describeCheck(check),
-                  ok: runCheck(check, result)
-                };
+                return Object.assign({description: describeCheck(check)}, runCheck(check, result));
               });
               ok_count = check_result_list.filter(function (check_result) {
                 return check_result.ok;

@@ -20,13 +20,11 @@
     return key === "cache_id" || key === "cache_id_list" ? undefined : value;
   }
 
-  function joinAnswerText(answer_text_list, current_text) {
-    return (answer_text_list || []).concat(current_text ? [current_text] : []).join("\n\n");
-  }
   rJS(window)
     .declareAcquiredMethod("notifySubmitted", "notifySubmitted")
     .declareAcquiredMethod("requestProcessTask", "requestProcessTask")
     .declareAcquiredMethod("storeTaskResult", "storeTaskResult")
+    .declareAcquiredMethod("getHarnessConfiguration", "getHarnessConfiguration")
 
     .declareMethod('render', function (options) {
       var gadget = this;
@@ -132,11 +130,11 @@
 
       // Keep what the model already wrote, including the turn it was
       // streaming when the user cancelled.
-      content = joinAnswerText(gadget.answer_text_list, gadget.streaming_text);
+      content = window.ChatTrace.joinAnswerText(gadget.answer_text_list, gadget.streaming_text);
       // Only show in the tool call trace only
       gadget.tool_message_list.push({
         role: "note",
-        name: "cancelled",
+        name: window.ChatTrace.NOTE.CANCELLED,
         content: "Cancelled by user"
       });
 
@@ -198,7 +196,8 @@
       var gadget = this;
       return new RSVP.Queue(RSVP.all([
         gadget.tool_manager.getToolPromptList(),
-        gadget.skill_manager.formatSkillListForPrompt()
+        gadget.skill_manager.formatSkillListForPrompt(),
+        gadget.getHarnessConfiguration()
       ]))
         .push(function (result_list) {
           // One system message only: some servers reject several, or a
@@ -208,6 +207,9 @@
           }));
           if (result_list[1]) {
             content_list.push(result_list[1]);
+          }
+          if (result_list[2].system_prompt_addition) {
+            content_list.push(result_list[2].system_prompt_addition);
           }
           return [{ role: "system", content: content_list.join("\n\n") }];
         });
@@ -219,7 +221,7 @@
       var gadget = this;
       gadget.streaming_text = partial.content;
       return gadget.gadget_chat_ui.showMessage({
-        content: joinAnswerText(gadget.answer_text_list, partial.content),
+        content: window.ChatTrace.joinAnswerText(gadget.answer_text_list, partial.content),
         reasoning: partial.reasoning,
         streaming: true,
         tool_message_list: gadget.tool_message_list || []
@@ -246,17 +248,10 @@
       gadget.processing_queue = queue_loop;
 
       function loopError(e) {
-        var content = joinAnswerText(gadget.answer_text_list, ""),
-          message = e && e.message ? e.message : String(e),
-          stack = e && e.stack ? String(e.stack) : "";
+        var content = window.ChatTrace.joinAnswerText(gadget.answer_text_list, "");
         gadget.processing_queue = null;
         // only put inside the trace, to not send back to llm
-        gadget.tool_message_list.push({
-          role: "note",
-          name: "error",
-          content: "Error: " + (stack.indexOf(message) !== -1 ? stack :
-              message + (stack ? "\n\n" + stack : ""))
-        });
+        gadget.tool_message_list.push(window.ChatTrace.createErrorNote(e));
         return gadget.tool_manager.getExecutionPlan()
           .push(function (execution_plan) {
             return RSVP.all([
@@ -286,7 +281,7 @@
       // the one of the turns with tool calls, with the timing and usage of
       // the last LLM request (final_result).
       function completeTask(final_content, reasoning, final_result) {
-        var content = joinAnswerText(gadget.answer_text_list, final_content);
+        var content = window.ChatTrace.joinAnswerText(gadget.answer_text_list, final_content);
         if (reasoning || final_result) {
           gadget.tool_message_list.push({
             role: "assistant",
@@ -296,16 +291,7 @@
             usage: final_result && final_result.usage
           });
         }
-        gadget.tool_message_list.push({
-          role: "note",
-          name: "usage_totals",
-          content: "Task usage: " + usage_totals.call_count + " LLM call(s), " +
-            usage_totals.prompt_tokens + " prompt + " + usage_totals.completion_tokens +
-            " completion = " + usage_totals.total_tokens + " token(s) total." +
-            (usage_totals.cached_tokens ? " " + usage_totals.cached_tokens + " prompt token(s) read " +
-              "from the cache." : "") +
-            " LLM requests took " + (usage_totals.duration_ms / 1000).toFixed(1) + "s."
-        });
+        gadget.tool_message_list.push(window.ChatTrace.createUsageTotalsNote(usage_totals));
         return gadget.tool_manager.getExecutionPlan()
           .push(function (execution_plan) {
             return RSVP.all([
@@ -353,7 +339,7 @@
               }
               gadget.tool_message_list.push({
                 role: "note",
-                name: "turn_limit",
+                name: window.ChatTrace.NOTE.TURN_LIMIT,
                 content: "Turn limit of " + max_loop_count + " reached - asking the model for a final answer without tools"
               });
               return gadget.gadget_chat_ui.showMessage({
@@ -548,7 +534,7 @@
           // Shown in the trace, so that the user knows why MCP tools are
           // missing.
           mcp_unavailable_list.forEach(function (content) {
-            gadget.tool_message_list.push({ role: "note", name: "mcp_unavailable", content: content });
+            gadget.tool_message_list.push({ role: "note", name: window.ChatTrace.NOTE.MCP_UNAVAILABLE, content: content });
           });
         })
         .push(function () {

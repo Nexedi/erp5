@@ -6,7 +6,8 @@
   // Fields in which OpenAI-compatible servers stream the model reasoning
   // (llama.cpp and vLLM use reasoning_content). Some servers send the same
   // text in two of them, so only the first field seen is kept.
-  var REASONING_FIELD_LIST = ["reasoning_content", "reasoning", "reasoning_text"];
+  var REASONING_FIELD_LIST = ["reasoning_content", "reasoning", "reasoning_text"],
+    HARNESS_SETTING_LIST = ["max_loop_count", "thinking"];
 
   function fakeXhrEvent() {
     return {target: {getResponseHeader: function () { return null; }}};
@@ -188,7 +189,21 @@
     return read_loop;
   }
 
-
+  function buildHarnessConfiguration(item_list) {
+    var configuration = {system_prompt_addition: "", tool_definition_dict: {}, setting_dict: {}},
+      system_prompt_list = [];
+    item_list.forEach(function (item) {
+      if (item.kind === "system_prompt") {
+        system_prompt_list.push(item.value);
+      } else if (item.kind === "tool_definition") {
+        configuration.tool_definition_dict[item.target] = item.value;
+      } else if (item.kind === "setting" && HARNESS_SETTING_LIST.indexOf(item.target) !== -1) {
+        configuration.setting_dict[item.target] = item.value;
+      }
+    });
+    configuration.system_prompt_addition = system_prompt_list.join("\n\n");
+    return configuration;
+  }
 
   rJS(window)
     .declareAcquiredMethod("updateHeader", "updateHeader")
@@ -198,6 +213,7 @@
     .declareAcquiredMethod("jio_getAttachment", "jio_getAttachment")
     .declareAcquiredMethod("jio_putAttachment", "jio_putAttachment")
     .declareAcquiredMethod("jio_post", "jio_post")
+    .declareAcquiredMethod("jio_get", "jio_get")
     .declareAcquiredMethod("jio_put", "jio_put")
     .declareAcquiredMethod("jio_remove", "jio_remove")
     .declareAcquiredMethod("getUrlFor", "getUrlFor")
@@ -527,6 +543,9 @@
         controller.abort();
       });
     })
+    .allowPublicAcquisition('getHarnessConfiguration', function () {
+      return this.harness_configuration;
+    })
     .allowPublicAcquisition('getModelContextWindow', function () {
       var gadget = this,
         settings = gadget.llm_settings;
@@ -586,6 +605,7 @@
         int_index: int_index,
         response: true,
         author_title: gadget.llm_settings.model || "Assistant",
+        harness_configuration_id: gadget.harness_configuration_id,
         date: new Date().toISOString()
       })
         .push(function (id) {
@@ -635,9 +655,11 @@
       gadget.options = options;
       return gadget.getSettingList(
         ["hateoas_url", "baseUrl", "apiKey", "model", "proxy_server_url", "endpoint", "mcp_server_list", "mcp_oauth_token_map",
-          "thinking", "ask_tool_confirmation", "max_loop_count"]
+          "thinking", "ask_tool_confirmation", "max_loop_count", "harness_configuration_id", "harness_candidate"]
       )
         .push(function (setting_list) {
+          gadget.harness_configuration_id = setting_list[11] || "";
+          gadget.harness_candidate_item_list = setting_list[12] ? JSON.parse(setting_list[12]) : [];
           gadget.hateoas_url = setting_list[0];
           gadget.mcp_oauth_token_map = setting_list[7] ? JSON.parse(setting_list[7]) : {};
           gadget.llm_settings = {
@@ -658,8 +680,31 @@
               server_config.token = oauth_state.access_token;
             }
           });
+          if (!gadget.harness_configuration_id) {
+            return {};
+          }
+          return gadget.jio_get(gadget.harness_configuration_id)
+            .push(undefined, function () {
+              return {};
+            });
         })
-        .push(function () {
+        .push(function (version) {
+          var item_list;
+          try {
+            item_list = JSON.parse(version.item_list || "[]");
+          } catch (ignore) {
+            item_list = [];
+          }
+          gadget.harness_configuration = buildHarnessConfiguration(
+            item_list.concat(gadget.harness_candidate_item_list)
+          );
+          if (gadget.harness_configuration.setting_dict.hasOwnProperty("thinking")) {
+            gadget.llm_settings.thinking = Boolean(gadget.harness_configuration.setting_dict.thinking);
+          }
+          if (gadget.harness_configuration.setting_dict.hasOwnProperty("max_loop_count")) {
+            gadget.max_loop_count = parseInt(gadget.harness_configuration.setting_dict.max_loop_count, 10) ||
+              gadget.max_loop_count;
+          }
           return gadget.changeState({
             jio_key: options.jio_key,
             doc: options.doc
