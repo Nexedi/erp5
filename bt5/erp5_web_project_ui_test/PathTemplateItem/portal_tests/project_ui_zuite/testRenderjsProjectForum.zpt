@@ -81,7 +81,7 @@
 </tr>
 <tr>
  <td>assertElementNotPresent</td>
- <td>//a[text()='Project Forum' and @class='first-line-buttons ui-disabled']</td>
+ <td>//a[text()='Project Forum' and contains(@class, 'ui-disabled')]</td>
  <td></td>
 </tr>
 <tr>

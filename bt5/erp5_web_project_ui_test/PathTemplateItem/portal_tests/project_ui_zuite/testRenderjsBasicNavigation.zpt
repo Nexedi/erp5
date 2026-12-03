@@ -220,7 +220,7 @@
 </tr>
 <tr>
  <td>assertElementPresent</td>
- <td>//a[text()='Edit Project Page' and @class='first-line-buttons ui-disabled']</td>
+ <td>//a[text()='Edit Project Page' and contains(@class, 'ui-disabled')]</td>
  <td></td>
 </tr>
 <tr>
