@@ -246,6 +246,15 @@ div[data-gadget-url$="gadget_erp5_page_project_page.html"] input[type="submit"] 
   display: inline-block;
 }
 
+.gadget-content .project-actions {
+  display: inline-block;
+  margin-left: 1.5em;
+}
+
+.gadget-content .project-actions a.first-line-buttons::before {
+  margin-right: 0.4em;
+}
+
 .gadget-content span.test-result {
   padding: 6pt;
   margin-top: 30pt;
