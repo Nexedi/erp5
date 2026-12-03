@@ -49,7 +49,7 @@
 </tr>
 <tr>
   <td>waitForElementPresent</td>
-  <td>//div[@class='front-project-list']</td>
+  <td>//div[@class='front-project-list']//div[@class='project-title']//span[text()='test-project-home']</td>
   <td></td>
 </tr>
 <!-- Check project present -->
@@ -89,7 +89,7 @@
 </tr>
 <tr>
   <td>waitForElementPresent</td>
-  <td>//div[@class='front-project-list']</td>
+  <td>//div[@class='front-project-list']//div[@class='project-title']//span[text()='test-project-home']</td>
   <td></td>
 </tr>
 <!-- Check project present -->

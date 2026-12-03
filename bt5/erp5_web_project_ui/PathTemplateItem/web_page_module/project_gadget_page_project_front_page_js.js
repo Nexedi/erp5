@@ -310,8 +310,8 @@
       left_div_html,
       project_html_element_list,
       left_line_html,
-      ul_list = document.querySelector("#js-project-list"),
-      spinner = document.querySelector("#js-spinner"),
+      ul_list = gadget.element.querySelector("#js-project-list"),
+      spinner = gadget.element.querySelector("#js-spinner"),
       url_parameter_list = [],
       milestone_url_list = [],
       task_url_list = [],
@@ -464,6 +464,9 @@
         var type,
           line_url;
         spinner.classList.add("ui-hidden");
+        while (ul_list.firstChild) {
+          ul_list.removeChild(ul_list.firstChild);
+        }
         if (project_list.length === 0) {
           ul_list.appendChild(domsugar('li', {
             class: "empty-state-message",
@@ -541,13 +544,11 @@
       var gadget = this;
       return gadget.updateHeader({
         page_title: gadget.state.translation_dict[PAGE_TITLE]
-      });
-    })
-
-    .declareService(function () {
-      var gadget = this;
-      return renderProjectList(gadget, gadget.state.project_list,
-                               gadget.state.translation_dict)
+      })
+        .push(function () {
+          return renderProjectList(gadget, gadget.state.project_list,
+                                   gadget.state.translation_dict);
+        })
         .push(function () {
           //run the rest of queries and render async
           gadget.detachRenderMilestoneInfo();

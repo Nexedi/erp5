@@ -60,7 +60,7 @@
 <!-- Check project list elements -->
 <tr>
   <td>waitForElementPresent</td>
-  <td>//div[@class='front-project-list']</td>
+  <td>//div[@class='front-project-list']//div[@class='project-title']//span[text()='empty-project']</td>
   <td></td>
 </tr>
 <!-- Check draft project -->
