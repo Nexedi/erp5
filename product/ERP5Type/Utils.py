@@ -651,8 +651,15 @@ def checkPythonSourceCode(source_code_str, portal_type=None):
 # Python 2-3 compat
 #####################################################
 
-if str is bytes:
-  bytes2str = str2bytes = lambda s, *_, **__: s
+if six.PY2: # BBB
+  def bytes2str(s, encoding=None, errors='strict'):
+    if encoding is None:
+      return s
+    return s.decode(encoding, errors=errors).encode('utf-8')
+  def str2bytes(s, encoding=None, errors='strict'):
+    if encoding is None:
+      return s
+    return s.decode('utf-8').encode(encoding, errors=errors)
   def str2unicode(s, encoding='utf-8', errors='strict'):
     return s.decode(encoding, errors)
   def unicode2str(s, encoding='utf-8', errors='strict'):

@@ -26,7 +26,7 @@ def formToXML(form, prologue=1):
     # export form groups
     for group in form.get_groups(include_empty=1):
       group_element = SubElement(groups, 'group')
-      group_element.append(E.title(str2unicode(group, encoding)))
+      group_element.append(E.title(str2unicode(group)))
 
       fields = SubElement(group_element, 'fields')
       for field in form.get_fields_in_group(group, include_disabled=1):
@@ -57,19 +57,19 @@ def formToXML(form, prologue=1):
             if not isinstance(value, six.string_types):
               value = str(value)
             value_element = SubElement(values_element, key)
-          value_element.text = str2unicode(str(value), encoding)
+          value_element.text = str2unicode(str(value))
 
         tales_element = SubElement(field_element, 'tales')
         items = sorted(field.tales.items())
         for key, value in items:
           if value:
             tale_element = SubElement(tales_element, key)
-            tale_element.text = str2unicode(str(value._text), encoding)
+            tale_element.text = str2unicode(str(value._text))
 
         messages = SubElement(field_element, 'messages')
         for message_key in field.get_error_names():
           message_element = SubElement(messages, 'message', name=message_key)
-          message_element.text = str2unicode(field.get_error_message(message_key), encoding)
+          message_element.text = str2unicode(field.get_error_message(message_key))
         # Special attribute for ProxyFields *delegated_list*
         delegated_list = getattr(field, 'delegated_list', [])
         if delegated_list:
@@ -84,4 +84,4 @@ def formToXML(form, prologue=1):
       xml_declaration=True,
       pretty_print=True,
     )
-    return bytes2str(xml, encoding=encoding)
+    return xml
