@@ -39,10 +39,6 @@
             </value>
         </item>
         <item>
-            <key> <string>_EtagSupport__etag</string> </key>
-            <value> <string>ts96135587.6551614</string> </value>
-        </item>
-        <item>
             <key> <string>_Modify_portal_content_Permission</string> </key>
             <value>
               <tuple>
@@ -66,20 +62,18 @@
             </value>
         </item>
         <item>
-            <key> <string>categories</string> </key>
+            <key> <string>content_md5</string> </key>
+            <value> <string>4bdf71943daa49f0ecfc58c4b2a22012</string> </value>
+        </item>
+        <item>
+            <key> <string>content_type</string> </key>
             <value>
-              <tuple>
-                <string>classification/collaborative/team</string>
-              </tuple>
+              <none/>
             </value>
         </item>
         <item>
-            <key> <string>content_md5</string> </key>
-            <value> <string>6cccba778a573a2397b2c05c8387a78d</string> </value>
-        </item>
-        <item>
             <key> <string>default_reference</string> </key>
-            <value> <string>gadget_erp5_page_ojs_harness_ai_configuration.js</string> </value>
+            <value> <string>gadget_officejs_harness_ai_bootloader.js</string> </value>
         </item>
         <item>
             <key> <string>description</string> </key>
@@ -89,15 +83,11 @@
         </item>
         <item>
             <key> <string>id</string> </key>
-            <value> <string>gadget_officejs_harness_ai_configuration_js</string> </value>
+            <value> <string>gadget_officejs_harness_ai_bootloader_js</string> </value>
         </item>
         <item>
             <key> <string>language</string> </key>
             <value> <string>en</string> </value>
-        </item>
-        <item>
-            <key> <string>portal_type</string> </key>
-            <value> <string>Web Script</string> </value>
         </item>
         <item>
             <key> <string>short_title</string> </key>
@@ -107,17 +97,7 @@
         </item>
         <item>
             <key> <string>size</string> </key>
-            <value> <int>9411</int> </value>
-        </item>
-        <item>
-            <key> <string>title</string> </key>
-            <value> <string>OfficeJS Harness AI Configuration JS</string> </value>
-        </item>
-        <item>
-            <key> <string>url_string</string> </key>
-            <value>
-              <none/>
-            </value>
+            <value> <int>5379</int> </value>
         </item>
         <item>
             <key> <string>version</string> </key>
@@ -197,7 +177,7 @@
                           <tuple/>
                           <state>
                             <tuple>
-                              <float>1790080784.443314</float>
+                              <float>1791400000.0</float>
                               <string>UTC</string>
                             </tuple>
                           </state>
@@ -246,7 +226,7 @@
                   </item>
                   <item>
                       <key> <string>serial</string> </key>
-                      <value> <string>1037.26760.45190.30208</string> </value>
+                      <value> <string>1036.44500.18580.49134</string> </value>
                   </item>
                   <item>
                       <key> <string>state</string> </key>
@@ -262,7 +242,7 @@
                           <tuple/>
                           <state>
                             <tuple>
-                              <float>1796135587.659308</float>
+                              <float>1793354315.75429</float>
                               <string>UTC</string>
                             </tuple>
                           </state>

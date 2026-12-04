@@ -168,6 +168,12 @@
     // The usage totals of the task count the compactions and the
     // sub-agents too, but the agent writes them only when it completes.
     window.ChatToolCommon.addUsageTotals(metrics.usage, has_usage_totals ? usage_totals : assistant_usage);
+    if (metrics.usage.call_count && !metrics.usage.total_tokens) {
+      metrics.usage.prompt_tokens = null;
+      metrics.usage.completion_tokens = null;
+      metrics.usage.total_tokens = null;
+      metrics.usage.cached_tokens = null;
+    }
     return metrics;
   }
 

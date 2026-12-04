@@ -320,7 +320,7 @@
   // contributes no tools.
   function buildToolList(mcp_server_list, onAuthExpired, onUnavailable) {
     if (!mcp_server_list || !mcp_server_list.length) {
-      return RSVP.resolve([]);
+      return [];
     }
     return new RSVP.Queue(RSVP.all(mcp_server_list.map(function (server_config) {
       return discoverServerTools(server_config, onAuthExpired)

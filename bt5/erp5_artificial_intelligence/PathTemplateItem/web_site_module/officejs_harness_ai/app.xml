@@ -365,7 +365,9 @@
         </item>
         <item>
             <key> <string>configuration_precache_manifest_script_list</string> </key>
-            <value> <string>WebSection_getOfficeJsPrecacheManifestList</string> </value>
+            <value> <string>WebSection_getOfficeJsPrecacheManifestList\n
+WebSection_getCodeMirrorPrecacheManifestList\n
+WebSection_getHarnessAIPrecacheManifestList</string> </value>
         </item>
         <item>
             <key> <string>configuration_router_gadget_url</string> </key>

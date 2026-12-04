@@ -21,6 +21,8 @@
     .declareAcquiredMethod("getUrlFor", "getUrlFor")
     .declareAcquiredMethod("translate", "translate")
     .declareAcquiredMethod("notifySubmitted", "notifySubmitted")
+    .declareAcquiredMethod("notifySubmitting", "notifySubmitting")
+    .declareAcquiredMethod("notifyChange", "notifyChange")
 
     .declareMethod("render", function () {
       var gadget = this;
@@ -110,7 +112,7 @@
       return this.triggerSubmit();
     })
 
-    .declareMethod('updateModelListField', function () {
+    .declareMethod('updateModelListField', function (modified) {
       var gadget = this,
         select = gadget.element.querySelector('#model'),
         base_url_field = gadget.element.querySelector('#base_url'),
@@ -129,7 +131,7 @@
         select.remove(i);
       }
 
-      return new RSVP.Queue()
+      return gadget.notifySubmitting({message: "Loading the model list", status: "success"})
         .push(function () {
           return window.ChatToolCommon.proxyFetch(gadget.state.proxy_server_url,
             base_url.replace(/\/+$/, "") + "/models", {headers: {Authorization: "Bearer " + api_key}});
@@ -153,19 +155,32 @@
           if (current_value) {
             select.value = current_value;
           }
+          return {message: model_list.length + " models loaded", status: "success"};
         })
-        .push(undefined, function () {
+        .push(undefined, function (error) {
           if (current_value) {
             select.options[0] = new Option(current_value, current_value);
             select.value = current_value;
           }
+          return {
+            message: "Model list not loaded: " + (error && error.message ? error.message : String(error)),
+            status: "error"
+          };
+        })
+        .push(function (notification_options) {
+          return gadget.notifySubmitted(notification_options)
+            .push(function () {
+              if (modified) {
+                return gadget.notifyChange(notification_options);
+              }
+            });
         });
     })
 
     .onEvent('change', function (evt) {
       var gadget = this;
       if (evt.target.id === "base_url" || evt.target.id === "api_key") {
-        return gadget.updateModelListField();
+        return gadget.updateModelListField(true);
       }
     }, false, false)
 

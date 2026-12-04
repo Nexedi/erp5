@@ -46,6 +46,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Hello from the fake LLM!</td>
@@ -71,6 +72,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -86,6 +88,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Hello from streaming!</td>
@@ -108,6 +111,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -123,6 +127,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//li[contains(@class, 'post-answer')]//div[@class='post-markdown'][contains(., 'REPORT-BODY: the whole report.') and contains(., 'The full report is above.')]</td>
@@ -143,6 +148,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -158,6 +164,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//li[contains(@class, 'post-answer')]//div[@class='post-markdown'][contains(., 'CRLF stream is ok.')]</td>
@@ -178,6 +185,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -193,6 +201,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//li[contains(@class, 'post-answer')]//div[@class='post-markdown']//a[@href='https://www.nexedi.com/' and text()='SAFE-LINK']</td>

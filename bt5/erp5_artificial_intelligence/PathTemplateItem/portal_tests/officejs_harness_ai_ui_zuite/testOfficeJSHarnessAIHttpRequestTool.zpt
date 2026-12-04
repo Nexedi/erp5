@@ -46,6 +46,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Hello from the fake HTTP endpoint!</td>
@@ -66,6 +67,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -81,6 +83,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>1 match(es) for /fake http/i in 34 chars</td>
@@ -101,6 +104,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -116,6 +120,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Request cookies: no</td>

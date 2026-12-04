@@ -91,6 +91,10 @@
                           <string>Name</string>
                         </tuple>
                         <tuple>
+                          <string>harness_version</string>
+                          <string>Version</string>
+                        </tuple>
+                        <tuple>
                           <string>enabled</string>
                           <string>Enabled</string>
                         </tuple>
@@ -108,6 +112,10 @@
                         <tuple>
                           <string>title</string>
                           <string>Name</string>
+                        </tuple>
+                        <tuple>
+                          <string>harness_version</string>
+                          <string>Version</string>
                         </tuple>
                         <tuple>
                           <string>enabled</string>
@@ -168,6 +176,10 @@
                           <string>Name</string>
                         </tuple>
                         <tuple>
+                          <string>harness_version</string>
+                          <string>Version</string>
+                        </tuple>
+                        <tuple>
                           <string>modification_date</string>
                           <string>Modification Date</string>
                         </tuple>
@@ -196,6 +208,10 @@
                         <tuple>
                           <string>title</string>
                           <string>Name</string>
+                        </tuple>
+                        <tuple>
+                          <string>harness_version</string>
+                          <string>Version</string>
                         </tuple>
                         <tuple>
                           <string>enabled</string>

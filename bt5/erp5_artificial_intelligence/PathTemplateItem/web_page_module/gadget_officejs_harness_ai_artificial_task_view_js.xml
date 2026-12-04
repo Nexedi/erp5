@@ -40,7 +40,7 @@
         </item>
         <item>
             <key> <string>_EtagSupport__etag</string> </key>
-            <value> <string>ts94565822.7837234</string> </value>
+            <value> <string>ts97328583.273693</string> </value>
         </item>
         <item>
             <key> <string>_Modify_portal_content_Permission</string> </key>
@@ -75,7 +75,7 @@
         </item>
         <item>
             <key> <string>content_md5</string> </key>
-            <value> <string>78147321c43da97baf280c457aa86f84</string> </value>
+            <value> <string>b864a107f4a91aa58e852b51e1ba22b9</string> </value>
         </item>
         <item>
             <key> <string>default_reference</string> </key>
@@ -107,7 +107,7 @@
         </item>
         <item>
             <key> <string>size</string> </key>
-            <value> <int>31860</int> </value>
+            <value> <int>32367</int> </value>
         </item>
         <item>
             <key> <string>title</string> </key>
@@ -246,7 +246,7 @@
                   </item>
                   <item>
                       <key> <string>serial</string> </key>
-                      <value> <string>1036.64660.52958.24166</string> </value>
+                      <value> <string>1037.46620.47546.41710</string> </value>
                   </item>
                   <item>
                       <key> <string>state</string> </key>
@@ -262,7 +262,7 @@
                           <tuple/>
                           <state>
                             <tuple>
-                              <float>1794565822.796361</float>
+                              <float>1797328583.281224</float>
                               <string>UTC</string>
                             </tuple>
                           </state>

@@ -2,12 +2,12 @@
       xmlns:metal="http://xml.zope.org/namespaces/metal">
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-<title>Test OfficeJS Harness AI - load_skill Tool</title>
+<title>Test OfficeJS Harness AI - Skills</title>
 </head>
 <body>
 <table cellpadding="1" cellspacing="1" border="1">
 <thead>
-<tr><td rowspan="1" colspan="3">Test OfficeJS Harness AI - load_skill Tool</td></tr>
+<tr><td rowspan="1" colspan="3">Test OfficeJS Harness AI - Skills</td></tr>
 </thead><tbody>
 <tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/init" />
 <tr>
@@ -16,6 +16,8 @@
   <td></td>
 </tr>
 <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/setup_fake_llm_and_new_task" />
+
+<!-- load_skill Tool -->
 <!-- load_skill returns the full instructions of the skill, only listed in the system prompt -->
 <tr>
   <td>waitForEval</td>
@@ -47,6 +49,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//li[contains(@class, 'post-answer')]//div[@class='post-markdown'][contains(., 'Guide: Writing HTML Report Content')]</td>
@@ -73,6 +76,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -88,9 +92,40 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//li[contains(@class, 'post-answer')]//div[@class='post-markdown'][contains(., 'ERROR: no such skill')]</td>
+  <td></td>
+</tr>
+
+<!-- Skill Injection -->
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/new_task" />
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please check for skill injection');return cm.getValue();})()</td>
+  <td>Please check for skill injection</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
+  <td></td>
+</tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Skill listing detected: True, full instructions leaked: False</td>
   <td></td>
 </tr>
 </tbody></table>

@@ -33,6 +33,11 @@
   <td></td>
 </tr>
 <tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and contains(text(), ' models loaded')]</td>
+  <td></td>
+</tr>
+<tr>
   <td>select</td>
   <td>id=model</td>
   <td>value=test-model</td>
@@ -44,7 +49,7 @@
 </tr>
 <tr>
   <td>waitForElementPresent</td>
-  <td>//button[@data-i18n='Proceed']</td>
+  <td>//button[@data-i18n='Proceed' and contains(@class, 'ui-icon-warning')]</td>
   <td></td>
 </tr>
 <tr>
@@ -77,6 +82,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>The agent wants to fetch a page of does-not-exist.invalid</td>
@@ -102,6 +108,7 @@
   <td>//dialog[@open]//button[@data-confirmation-choice='refuse']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -117,6 +124,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Tool result: Not run: the user refused this call.</td>
@@ -155,6 +163,7 @@
   <td>//dialog[@open]//button[@data-confirmation-choice='task']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -170,6 +179,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Tool result: ERROR: could not fetch https://does-not-exist.invalid/?confirm_allow_test=2</td>
@@ -212,6 +222,7 @@
   <td>//dialog[@open]//button[@data-confirmation-choice='once']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -227,6 +238,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Tool result: Displayed "Confirmation test app" to the user (an interactive app</td>
@@ -238,6 +250,7 @@
   <td></td>
 </tr>
 <!-- Unchecked again (the default), the same request runs without asking. -->
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/load_setting_page" />
 <tr>
   <td>type</td>
@@ -255,6 +268,11 @@
   <td></td>
 </tr>
 <tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and contains(text(), ' models loaded')]</td>
+  <td></td>
+</tr>
+<tr>
   <td>select</td>
   <td>id=model</td>
   <td>value=test-model</td>
@@ -266,7 +284,7 @@
 </tr>
 <tr>
   <td>waitForElementPresent</td>
-  <td>//button[@data-i18n='Proceed']</td>
+  <td>//button[@data-i18n='Proceed' and contains(@class, 'ui-icon-warning')]</td>
   <td></td>
 </tr>
 <tr>
@@ -310,6 +328,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Tool result: ERROR: could not fetch https://does-not-exist.invalid/?confirm_refuse_test=2</td>

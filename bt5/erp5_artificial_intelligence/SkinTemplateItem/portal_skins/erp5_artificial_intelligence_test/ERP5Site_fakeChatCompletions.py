@@ -80,7 +80,7 @@ if 'please return an llm error' in last_content_lower:
   response.setHeader('Content-Type', 'text/plain')
   return 'Simulated LLM failure'
 
-# testOfficeJSHarnessAIContextOverflow.zpt: fails until the client compacted
+# testOfficeJSHarnessAIErrorHandling.zpt: fails until the client compacted
 # the history, then "context overflow test" below answers.
 if ('context overflow test' in last_content_lower
     and '[context summary]' not in whole_request_text):
@@ -253,7 +253,7 @@ def reply_to_tool_result():
       })]
     return [text_chunk('Tool result: %s' % last_content)]
 
-  # testOfficeJSHarnessAIRepeatedToolCall.zpt: re-issue the same call until it
+  # testOfficeJSHarnessAIToolCall.zpt: re-issue the same call until it
   # was made 3 times; the client's guard answers the 3rd itself, and that
   # notice is echoed by the generic answer at the end.
   if (is_call(previous, 'http_request', 'repeat_test=1')
@@ -275,18 +275,18 @@ def reply_to_tool_result():
     return [tool_call_chunk('run_wasm', endless_test_arguments(
         len([m for m in message_list if is_call(m, 'run_wasm', '"endless_test"')]) + 1))]
 
-  # testOfficeJSHarnessAIRepeatedToolCall.zpt: a model that ignores the guard
+  # testOfficeJSHarnessAIToolCall.zpt: a model that ignores the guard
   # notice and never gives up - the client must stop the task itself.
   if is_call(previous, 'http_request', 'stuck_test=1'):
     return [tool_call_chunk('http_request', STUCK_TEST_ARGUMENTS)]
 
-  # testOfficeJSHarnessAIRepeatedToolCall.zpt: define_tool is allow_repeat, so
+  # testOfficeJSHarnessAIToolCall.zpt: define_tool is allow_repeat, so
   # all 4 identical calls must reach the real tool.
   if (is_call(previous, 'define_tool', 'repeat_test')
       and count_calls('define_tool', DEFINE_TOOL_LIST_REPEAT_ARGUMENTS) < 4):
     return [tool_call_chunk('define_tool', DEFINE_TOOL_LIST_REPEAT_ARGUMENTS)]
 
-  # testOfficeJSHarnessAICancelRequest.zpt: stall so the user can cancel after
+  # testOfficeJSHarnessAISteering.zpt: stall so the user can cancel after
   # some text was already written.
   if is_call(previous, marker='cancel_test=1'):
     time.sleep(5)
@@ -324,7 +324,7 @@ def reply_to_tool_result():
 def reply_to_user_message():
   text = last_content_lower
 
-  # testOfficeJSHarnessAIParallelToolCall.zpt: a slow call then a fast one, in
+  # testOfficeJSHarnessAIToolCall.zpt: a slow call then a fast one, in
   # the same answer; the result of the fast one must be shown while the slow
   # one still runs.
   if 'please run the parallel tool calls test' in text:
@@ -333,7 +333,7 @@ def reply_to_user_message():
         ('run_javascript', {'code': PARALLEL_FAST_CODE}),
     ])]
 
-  # testOfficeJSHarnessAIToolCallHistory.zpt: a tool call that returns, then
+  # testOfficeJSHarnessAIToolCall.zpt: a tool call that returns, then
   # a slow one cancelled while it runs, then a check of the history sent.
   if 'please start the tool history test' in text:
     return [tool_call_chunk('http_request', {'url': ENDPOINT_URL + '?tool_history_test=1'})]
@@ -345,7 +345,7 @@ def reply_to_user_message():
         tool_result_of('run_javascript', 'tool-history-slow').startswith(
             'Not run: the task stopped')))]
 
-  # testOfficeJSHarnessAIStoredCompaction.zpt: two long answers, then checks
+  # testOfficeJSHarnessAICompaction.zpt: two long answers, then checks
   # of the history once the first one is summarized.
   if 'please write the first long answer for the stored compaction test' in text:
     return [text_chunk('STORED-COMPACTION-ONE ' + 'filler ' * 714)]
@@ -372,7 +372,7 @@ def reply_to_user_message():
     return [text_chunk('FOLLOW-UP-RECEIVED after %d answer(s).' % len(
         [m for m in message_list if m.get('role') == 'assistant' and not m.get('tool_calls')]))]
 
-  # testOfficeJSHarnessAICancelRequest.zpt: write some text, then stall on
+  # testOfficeJSHarnessAISteering.zpt: write some text, then stall on
   # the next request (see "cancel_test" above).
   if 'please work then stall for the cancel test' in text:
     return [
@@ -388,7 +388,7 @@ def reply_to_user_message():
   if 'please stream a reply in parts' in text:
     return [text_chunk('Hello'), text_chunk(' from'), text_chunk(' streaming!')]
 
-  # testOfficeJSHarnessAIToolArguments.zpt: cut JSON (must not run), JSON with
+  # testOfficeJSHarnessAIToolCall.zpt: cut JSON (must not run), JSON with
   # a raw newline (repaired by the client), a call cut by finish_reason "length".
   if 'invalid tool arguments test' in text:
     return [raw_tool_call_chunk('http_request', '{"url": "' + portal_url)]
@@ -402,7 +402,7 @@ def reply_to_user_message():
   if 'crlf stream test' in text:
     return [text_chunk('CRLF stream '), text_chunk('is ok.')]
 
-  # testOfficeJSHarnessAIContextOverflow.zpt: reached once the history is compacted.
+  # testOfficeJSHarnessAIErrorHandling.zpt: reached once the history is compacted.
   if 'context overflow test' in text:
     return [text_chunk('Context overflow recovered.')]
 
@@ -599,7 +599,7 @@ def reply_to_user_message():
                 '"b".repeat(30000) + " READ-OUTPUT-END";' % READ_OUTPUT_NEEDLE})]
   if 'run_javascript tool test' in text:
     return [tool_call_chunk('run_javascript', {'code': 'return "javascript-tool-test-ok";'})]
-  # testOfficeJSHarnessAISandboxIsolation.zpt: the code run by run_javascript
+  # testOfficeJSHarnessAIRunCodeTool.zpt: the code run by run_javascript
   # can neither use the network (here the same-origin fake endpoint) nor open
   # the IndexedDB of the application. The result is echoed as the answer.
   if 'sandbox isolation test' in text:
@@ -766,7 +766,7 @@ def reply_to_user_message():
         'code': 'return args.n * 2;',
     })]
 
-  # testOfficeJSHarnessAISkillInjection.zpt: the short <available_skills>
+  # testOfficeJSHarnessAILoadSkillTool.zpt: the short <available_skills>
   # listing is always in a system message, the full instructions never
   # (they are only loaded by the load_skill tool).
   if 'check for skill injection' in text:
@@ -777,7 +777,7 @@ def reply_to_user_message():
     return [text_chunk('Skill listing detected: %s, full instructions leaked: %s' % (
         skill_listing_found, full_instructions_leaked))]
 
-  # testOfficeJSHarnessAIConfiguration.zpt: the items of the harness
+  # testOfficeJSHarnessAIVersions.zpt: the items of the harness
   # configuration in use are in the system prompt and the tool definitions.
   if 'check for harness rule' in text:
     system_text_list = [message_text(m) for m in message_list if m.get('role') == 'system']
@@ -805,7 +805,7 @@ crlf_stream = False
 # the long tool results were truncated, SUMMARY-TWO only when SUMMARY-ONE was
 # passed as <previous-summary>.
 if first_system_content.startswith('Summarize the conversation given'):
-  # testOfficeJSHarnessAIStoredCompaction.zpt
+  # testOfficeJSHarnessAICompaction.zpt
   if 'STORED-COMPACTION-ONE' in last_content:
     chunk_list = [text_chunk('STORED-SUMMARY: the first long answer was summarized.')]
   elif 'more characters truncated' in last_content:

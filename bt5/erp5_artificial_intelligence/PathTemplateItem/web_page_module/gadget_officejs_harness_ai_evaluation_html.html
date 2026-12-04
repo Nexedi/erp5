@@ -16,31 +16,34 @@
   </head>
 
   <body>
-    <section class="ui-content-header-plain">
-      <h3 class="ui-content-title ui-body-c">
-        <span class="ui-icon ui-icon-custom ui-icon-check-square-o">&nbsp;</span>
-        Harness AI Evaluation
-      </h3>
-    </section>
+    <form>
+      <div class="eval-section">
+        <table class="eval-table eval-case-table">
+          <thead>
+            <tr><th><input type="checkbox" name="select_all" checked></th><th>Case</th><th>Title</th><th>Checks</th><th>Status</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="eval-section eval-controls eval-inline">
+        <button type="submit" name="new_case">New case</button>
+        <button type="submit" name="load_default_case">Load default cases</button>
+        <button type="submit" name="start_self_improvement">Start self improvement</button>
+      </div>
 
-    <div class="eval-section eval-controls">
-      <label>Repeat <input type="number" name="repeat" min="1" max="10" value="1"></label>
-      <button type="button" name="run">Run selected cases</button>
-      <button type="button" name="stop" disabled>Stop</button>
-    </div>
+      <div class="eval-section eval-controls eval-inline">
+        <label>Version <select name="version_id"></select></label>
+        <label>Compare with <select name="compare_version_id"></select></label>
+        <label>Repeat <input type="number" name="repeat" min="1" max="10" value="1"></label>
+        <button type="submit" name="run">Run</button>
+        <button type="submit" name="stop" hidden>Stop</button>
+      </div>
+    </form>
 
-    <div class="eval-section">
-      <table class="eval-table eval-case-table">
-        <thead>
-          <tr><th><input type="checkbox" name="select_all" checked></th><th>Case</th><th>Title</th><th>Checks</th><th>Status</th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
 
-    <div class="eval-section eval-controls">
-      <label>Run <select name="run_id"></select></label>
+    <div class="eval-section eval-controls eval-inline">
       <label>Baseline <select name="baseline_id"></select></label>
+      <label>Run <select name="run_id"></select></label>
     </div>
     <div class="eval-section eval-summary"></div>
     <div class="eval-section">
@@ -60,5 +63,6 @@
          data-gadget-scope="evaluator"
          data-gadget-sandbox="public">
     </div>
+    <div class="eval-section eval-self-improvement"></div>
   </body>
 </html>

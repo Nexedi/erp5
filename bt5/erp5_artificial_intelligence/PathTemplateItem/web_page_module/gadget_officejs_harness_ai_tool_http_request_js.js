@@ -1,4 +1,4 @@
-/*global window, rJS, RSVP, AbortController */
+/*global window, rJS, RSVP, AbortController, URL */
 /*jslint nomen: true, indent: 2, maxerr: 3 */
 (function (window, rJS, RSVP) {
   "use strict";
@@ -8,6 +8,73 @@
     // same URL, which returns the same failure.
     NO_RETRY_HINT = "Retrying the same URL will not help: use other sources, or report this " +
       "source as not verified.";
+
+  function decodeHtmlEntities(text) {
+    return text
+      .replace(/&nbsp;/g, " ")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, "\"")
+      .replace(/&#(\d+);/g, function (match, code) { return String.fromCharCode(+code); })
+      .replace(/&#x([0-9a-f]+);/gi, function (match, hex) { return String.fromCharCode(parseInt(hex, 16)); })
+      .replace(/&amp;/g, "&");
+  }
+
+  // The absolute URL of a link of a page, or "" for a link that does not
+  // lead to another page (an anchor in the page, javascript:, mailto:, ...).
+  function getLinkUrl(href, base_url) {
+    var url;
+    href = decodeHtmlEntities(href).trim();
+    if (!href || href.charAt(0) === "#") {
+      return "";
+    }
+    try {
+      url = new URL(href, base_url || undefined);
+    } catch (ignore) {
+      return "";
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return "";
+    }
+    url.hash = "";
+    return url.href;
+  }
+
+  // The readable text of an HTML page. Its links are kept as
+  // "text (absolute URL)", resolved against base_url (the URL of the page),
+  // so that the model can follow them instead of guessing URLs.
+  function htmlToText(html, base_url) {
+    var body_match = /<body[^>]*>([\s\S]*)<\/body>/i.exec(html),
+      base_match = /<base\b[^>]*\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(html);
+    if (base_match) {
+      base_url = getLinkUrl(base_match[1], base_url) || base_url;
+    }
+    if (body_match) {
+      html = body_match[1];
+    }
+    return decodeHtmlEntities(html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*>([\s\S]*?)<\/a\s*>/gi,
+        function (match, href_double, href_single, href_bare, inner_html) {
+          var url = getLinkUrl(href_double || href_single || href_bare || "", base_url),
+            text = inner_html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+          if (!url) {
+            return " " + text + " ";
+          }
+          if (!text || text === url || text + "/" === url) {
+            return " " + url + " ";
+          }
+          return " " + text + " (" + url + ") ";
+        })
+      .replace(/<\/(p|div|li|tr|h[1-6]|section|article)>/gi, "\n")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, " "))
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n\s*\n\s*\n+/g, "\n\n")
+      .replace(/^\s+|\s+$/g, "");
+  }
 
   function normalizeUrl(url) {
     try {
@@ -185,7 +252,7 @@
           is_html = /html/i.test(result.content_type || "") ||
             /<(!doctype\s+html|html|head)[\s>]/i.test(text.slice(0, 2000));
           if (!args.raw && is_html) {
-            text = window.ChatToolCommon.htmlToText(text, result.final_url || target);
+            text = htmlToText(text, result.final_url || target);
           }
           text = args.pattern ? window.ChatToolCommon.searchText(text, args.pattern) :
               window.ChatToolCommon.readTextWindow(text, args.min_chars, args.max_chars, undefined,

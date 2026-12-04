@@ -1,16 +1,21 @@
-/*global window, rJS, RSVP */
+/*global window, rJS, RSVP, jIO, Blob */
 /*jslint nomen: true, indent: 2, maxerr: 3 */
-(function (window, rJS, RSVP) {
+(function (window, rJS, RSVP, jIO, Blob) {
   "use strict";
 
-  var DEFAULT_MAX_LOOP_COUNT = 500,
-    ENVIRONMENT_SYSTEM_PROMPT = "This agent runs inside a web browser tab, not on a server or a local " +
+  var SYSTEM_PROMPT = "This agent runs inside a web browser tab, not on a server or a local " +
       "machine. There is no filesystem, no shell and no OS process: paths like \"/home/...\" and " +
       "commands like \"ls\" or \"pip install\" do not exist here. You can act only through the tools " +
       "given in this conversation. The user reads your answer rendered as Markdown, where raw HTML is " +
       "shown as text: to show the user rendered HTML or SVG (a drawing, a chart...), call the visualisation tool. " +
       "The history of this conversation keeps the tool calls of your " +
-      "earlier answers and their results. When it gets long, its oldest part is replaced by a summary.",
+      "earlier answers and their results. When it gets long, its oldest part is replaced by a summary.\n\n" +
+      "Do not repeat a tool call with the same name and arguments: it " +
+      "gives the same result. Change the arguments, use another tool, or report the problem.",
+    DEFAULT_MAX_LOOP_COUNT = 500,
+    // After a context overflow, the history is compacted to keep only this
+    // many recent tokens.
+    PANIC_KEEP_RECENT_TOKEN_BUDGET = 8000,
     TURN_LIMIT_PROMPT = "Turn limit reached: you can not call tools anymore. Give your final answer " +
       "now, with what you found so far, and say clearly what you could not find or verify.";
 
@@ -20,11 +25,25 @@
     return key === "cache_id" || key === "cache_id_list" ? undefined : value;
   }
 
+  function requestProcessTask(gadget, jio_key, body) {
+    return gadget.requestProcessTask(jio_key, body)
+      .push(function (result) {
+        var error;
+        if (result.error) {
+          error = new Error(result.error.message);
+          error.status = result.error.status;
+          error.retry_after_ms = result.error.retry_after_ms;
+          throw error;
+        }
+        return result;
+      });
+  }
+
   rJS(window)
     .declareAcquiredMethod("notifySubmitted", "notifySubmitted")
+    .declareAcquiredMethod("jio_putAttachment", "jio_putAttachment")
     .declareAcquiredMethod("requestProcessTask", "requestProcessTask")
     .declareAcquiredMethod("storeTaskResult", "storeTaskResult")
-    .declareAcquiredMethod("getHarnessConfiguration", "getHarnessConfiguration")
 
     .declareMethod('render', function (options) {
       var gadget = this;
@@ -34,12 +53,14 @@
       return new RSVP.Queue(RSVP.all([
           gadget.getDeclaredGadget('tool_manager'),
           gadget.getDeclaredGadget('skill_manager'),
-          gadget.getDeclaredGadget('context_manager')
+          gadget.getDeclaredGadget('context_manager'),
+          gadget.getDeclaredGadget("gadget_chat_ui")
         ]))
         .push(function (manager_list) {
           gadget.tool_manager = manager_list[0];
           gadget.skill_manager = manager_list[1];
           gadget.context_manager = manager_list[2];
+          gadget.gadget_chat_ui = manager_list[3];
           return RSVP.all([
             gadget.tool_manager.render(options),
             gadget.skill_manager.render(options),
@@ -47,11 +68,7 @@
           ]);
         })
         .push(function () {
-          return gadget.getDeclaredGadget("gadget_chat_ui");
-        })
-        .push(function (gadget_chat_ui) {
-          gadget.gadget_chat_ui = gadget_chat_ui;
-          return gadget_chat_ui.render(Object.assign({}, options, {enable_cancel: true, enable_queue: true,
+          return gadget.gadget_chat_ui.render(Object.assign({}, options, {enable_cancel: true, enable_queue: true,
                                                                    enable_tool_result_dom: true}));
         })
         .push(function () {
@@ -82,15 +99,26 @@
     })
     // For the sub-agents.
     .allowPublicAcquisition('requestProcessTask', function (argument_list) {
-      return this.requestProcessTask(argument_list[0], Object.assign({}, argument_list[1], {
+      return requestProcessTask(this, argument_list[0], Object.assign({}, argument_list[1], {
         message_list: JSON.stringify(JSON.parse(argument_list[1].message_list), removeCacheId)
       }));
+    })
+    .allowPublicAcquisition('jio_putAttachment', function (argument_list) {
+      var gadget = this;
+      if (!(argument_list[2] instanceof Blob)) {
+        return gadget.jio_putAttachment.apply(gadget, argument_list);
+      }
+      return new RSVP.Queue(jIO.util.readBlobAsDataURL(argument_list[2]))
+        .push(function (event) {
+          return gadget.jio_putAttachment(argument_list[0], argument_list[1],
+            {data_url: event.target.result}, argument_list[3]);
+        });
     })
     .allowPublicAcquisition('notifyCommentPosted', function () {
       return this.processTask(this.max_loop_count);
     })
     .allowPublicAcquisition('notifyCancelRequested', function () {
-      return this.cancelProcessing();
+      return this.cancelProcessing("Cancelled by user");
     })
     // Called by the tool manager as soon as each tool call is done.
     .allowPublicAcquisition('notifyToolResult', function (argument_list) {
@@ -118,7 +146,7 @@
       }
       return gadget.gadget_chat_ui.showMessage(message);
     })
-    .declareMethod('cancelProcessing', function () {
+    .declareMethod('cancelProcessing', function (reason) {
       var gadget = this,
         queue_loop = gadget.processing_queue,
         content;
@@ -126,7 +154,7 @@
         return;
       }
       gadget.processing_queue = null;
-      queue_loop.cancel("Cancelled by user");
+      queue_loop.cancel(reason);
 
       // Keep what the model already wrote, including the turn it was
       // streaming when the user cancelled.
@@ -135,7 +163,7 @@
       gadget.tool_message_list.push({
         role: "note",
         name: window.ChatTrace.NOTE.CANCELLED,
-        content: "Cancelled by user"
+        content: reason
       });
 
       return gadget.tool_manager.getExecutionPlan()
@@ -194,28 +222,22 @@
     })
     .declareMethod('getSystemPromptList', function () {
       var gadget = this;
-      return new RSVP.Queue(RSVP.all([
-        gadget.tool_manager.getToolPromptList(),
-        gadget.skill_manager.formatSkillListForPrompt(),
-        gadget.getHarnessConfiguration()
-      ]))
-        .push(function (result_list) {
+      return gadget.skill_manager.formatSkillListForPrompt()
+        .push(function (skill_list_text) {
           // One system message only: some servers reject several, or a
           // system message after the first one, or keep only the first.
-          var content_list = [ENVIRONMENT_SYSTEM_PROMPT].concat(result_list[0].map(function (message) {
-            return message.content;
-          }));
-          if (result_list[1]) {
-            content_list.push(result_list[1]);
-          }
-          if (result_list[2].system_prompt_addition) {
-            content_list.push(result_list[2].system_prompt_addition);
+          var content_list = [SYSTEM_PROMPT];
+          if (skill_list_text) {
+            content_list.push(skill_list_text);
           }
           return [{ role: "system", content: content_list.join("\n\n") }];
         });
     })
     .allowPublicAcquisition('getSystemPromptList', function () {
       return this.getSystemPromptList();
+    })
+    .declareMethod('appendPost', function (post) {
+      return this.gadget_chat_ui.appendPost(post);
     })
     .declareMethod('showStreamingDelta', function (partial) {
       var gadget = this;
@@ -353,7 +375,8 @@
             })
             .push(function (compacted) {
               window.ChatToolCommon.addUsageTotals(usage_totals, compacted.usage_totals);
-              return gadget.requestProcessTask(
+              return requestProcessTask(
+                gadget,
                 gadget.jio_key,
                 {
                   message_list: JSON.stringify(compacted.message_list, removeCacheId),
@@ -416,7 +439,8 @@
             return gadget.tool_manager.getToolDefinitionList(message_list);
           })
           .push(function (tool_definition_list) {
-            return gadget.requestProcessTask(
+            return requestProcessTask(
+              gadget,
               gadget.jio_key,
               {
                 message_list: JSON.stringify(message_list, removeCacheId),
@@ -489,7 +513,7 @@
               })
                 .push(function () {
                   return gadget.context_manager.compactMessageList(message_list, {
-                    keep_recent_override: window.ChatToolCommon.PANIC_KEEP_RECENT_TOKEN_BUDGET,
+                    keep_recent_override: PANIC_KEEP_RECENT_TOKEN_BUDGET,
                     show_note: true
                   });
                 })
@@ -497,7 +521,7 @@
                   window.ChatToolCommon.addUsageTotals(usage_totals, compacted.usage_totals);
                   // Nothing left to compact: retrying would fail the same way.
                   if (compacted.message_list.length >= message_list.length) {
-                    throw e;
+                    return loopError(e);
                   }
                   last_usage_anchor = null;
                   return loop_call(loop_count, compacted.message_list, pending_tool_round, retry_count_dict);
@@ -547,6 +571,6 @@
           window.ChatToolCommon.addUsageTotals(usage_totals, loaded.usage_totals);
           return loop_call(0, loaded.message_list);
         });
-      return queue_loop;
+      return new RSVP.Queue(queue_loop);
     });
-}(window, rJS, RSVP));
+}(window, rJS, RSVP, jIO, Blob));

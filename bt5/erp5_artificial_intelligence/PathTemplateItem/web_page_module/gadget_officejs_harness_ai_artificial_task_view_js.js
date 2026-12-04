@@ -6,12 +6,7 @@
   // Fields in which OpenAI-compatible servers stream the model reasoning
   // (llama.cpp and vLLM use reasoning_content). Some servers send the same
   // text in two of them, so only the first field seen is kept.
-  var REASONING_FIELD_LIST = ["reasoning_content", "reasoning", "reasoning_text"],
-    HARNESS_SETTING_LIST = ["max_loop_count", "thinking"];
-
-  function fakeXhrEvent() {
-    return {target: {getResponseHeader: function () { return null; }}};
-  }
+  var REASONING_FIELD_LIST = ["reasoning_content", "reasoning", "reasoning_text"];
 
 
   function applyStreamChunk(json, state) {
@@ -189,22 +184,6 @@
     return read_loop;
   }
 
-  function buildHarnessConfiguration(item_list) {
-    var configuration = {system_prompt_addition: "", tool_definition_dict: {}, setting_dict: {}},
-      system_prompt_list = [];
-    item_list.forEach(function (item) {
-      if (item.kind === "system_prompt") {
-        system_prompt_list.push(item.value);
-      } else if (item.kind === "tool_definition") {
-        configuration.tool_definition_dict[item.target] = item.value;
-      } else if (item.kind === "setting" && HARNESS_SETTING_LIST.indexOf(item.target) !== -1) {
-        configuration.setting_dict[item.target] = item.value;
-      }
-    });
-    configuration.system_prompt_addition = system_prompt_list.join("\n\n");
-    return configuration;
-  }
-
   rJS(window)
     .declareAcquiredMethod("updateHeader", "updateHeader")
     .declareAcquiredMethod("getSettingList", "getSettingList")
@@ -220,6 +199,12 @@
 
     .declareAcquiredMethod("notifySubmitted", "notifySubmitted")
 
+    .allowPublicAcquisition('jio_putAttachment', function (argument_list) {
+      var attachment = argument_list[2];
+      return this.jio_putAttachment(argument_list[0], argument_list[1],
+        (attachment && attachment.data_url) ? jIO.util.dataURItoBlob(attachment.data_url) : attachment,
+        argument_list[3]);
+    })
     .allowPublicAcquisition('getCommentPostList', function (argument_list) {
       var gadget = this,
         document_id = argument_list[0];
@@ -392,11 +377,14 @@
     .allowPublicAcquisition('getDefinedToolList', function () {
       var gadget = this;
       return gadget.jio_allDocs({
-        query: new SimpleQuery({key: "portal_type", type: "simple", value: "Web Script"}),
+        query: new ComplexQuery({operator: "AND", type: "complex", query_list: [
+          new SimpleQuery({key: "portal_type", type: "simple", value: "Web Script"}),
+          new SimpleQuery({key: "harness_version_id", type: "simple", value: gadget.harness_version_id})
+        ]}),
         select_list: ["reference", "description", "parameters", "text_content", "libraries", "enabled"]
       })
         .push(function (result) {
-          return (result.data.rows || []).filter(function (row) {
+          return result.data.rows.filter(function (row) {
             return row.value.enabled !== false;
           }).map(function (row) {
             return {
@@ -406,9 +394,6 @@
               code: row.value.text_content,
               libraries: row.value.libraries
             };
-          }).filter(function (spec) {
-            return (/^[a-zA-Z0-9_\-]{1,64}$/).test(spec.name || "") && typeof spec.code === "string" &&
-              Boolean(spec.code.trim());
           });
         });
     })
@@ -424,7 +409,9 @@
         description: spec.description || "",
         parameters: JSON.stringify(spec.parameters || {type: "object", properties: {}}, null, 2),
         text_content: spec.code,
-        libraries: spec.libraries
+        libraries: spec.libraries,
+        harness_version_id: gadget.harness_version_id,
+        harness_version: gadget.harness_version
       });
     })
     .allowPublicAcquisition('removeDefinedTool', function (argument_list) {
@@ -436,7 +423,8 @@
           type: "complex",
           query_list: [
             new SimpleQuery({key: "portal_type", type: "simple", value: "Web Script"}),
-            new SimpleQuery({key: "reference", type: "simple", value: name})
+            new SimpleQuery({key: "reference", type: "simple", value: name}),
+            new SimpleQuery({key: "harness_version_id", type: "simple", value: gadget.harness_version_id})
           ]
         }),
         select_list: []
@@ -468,9 +456,6 @@
           if (file && file.url) {
             return gadget.jio_putAttachment(task_line_id, "file", jIO.util.dataURItoBlob(file.url));
           }
-        })
-        .push(function () {
-          return fakeXhrEvent();
         });
     })
     .allowPublicAcquisition('requestProcessTask', function (argument_list) {
@@ -538,13 +523,19 @@
               start_time
             );
           })
-          .then(resolve, reject);
+          .then(resolve, function (error) {
+            if (error.status) {
+              return resolve({error: {
+                message: error.message,
+                status: error.status,
+                retry_after_ms: error.retry_after_ms
+              }});
+            }
+            reject(error);
+          });
       }, function canceller() {
         controller.abort();
       });
-    })
-    .allowPublicAcquisition('getHarnessConfiguration', function () {
-      return this.harness_configuration;
     })
     .allowPublicAcquisition('getModelContextWindow', function () {
       var gadget = this,
@@ -605,7 +596,7 @@
         int_index: int_index,
         response: true,
         author_title: gadget.llm_settings.model || "Assistant",
-        harness_configuration_id: gadget.harness_configuration_id,
+        harness_version_id: gadget.harness_version_id,
         date: new Date().toISOString()
       })
         .push(function (id) {
@@ -644,22 +635,25 @@
             gadget.state.doc.state = 'stopped';
             return gadget.jio_put(document_id, gadget.state.doc);
           }
-        })
-        .push(function () {
-          return fakeXhrEvent();
         });
     })
 
     .declareMethod('render', function (options) {
       var gadget = this;
       gadget.options = options;
-      return gadget.getSettingList(
-        ["hateoas_url", "baseUrl", "apiKey", "model", "proxy_server_url", "endpoint", "mcp_server_list", "mcp_oauth_token_map",
-          "thinking", "ask_tool_confirmation", "max_loop_count", "harness_configuration_id", "harness_candidate"]
-      )
-        .push(function (setting_list) {
-          gadget.harness_configuration_id = setting_list[11] || "";
-          gadget.harness_candidate_item_list = setting_list[12] ? JSON.parse(setting_list[12]) : [];
+      gadget.self_improvement_case_id_list = JSON.parse(options.doc.self_improvement_case_id_list || "[]");
+      return new RSVP.Queue(RSVP.all([
+        gadget.getSettingList(
+          ["hateoas_url", "baseUrl", "apiKey", "model", "proxy_server_url", "endpoint", "mcp_server_list", "mcp_oauth_token_map",
+            "thinking", "ask_tool_confirmation", "max_loop_count", "harness_version_id"]
+        ),
+        gadget.getUrlFor({command: 'history_previous'}),
+        gadget.getUrlFor({command: 'selection_previous'}),
+        gadget.getUrlFor({command: 'selection_next'})
+      ]))
+        .push(function (result_list) {
+          var setting_list = result_list[0];
+          gadget.harness_version_id = setting_list[11] || "";
           gadget.hateoas_url = setting_list[0];
           gadget.mcp_oauth_token_map = setting_list[7] ? JSON.parse(setting_list[7]) : {};
           gadget.llm_settings = {
@@ -680,36 +674,88 @@
               server_config.token = oauth_state.access_token;
             }
           });
-          if (!gadget.harness_configuration_id) {
-            return {};
-          }
-          return gadget.jio_get(gadget.harness_configuration_id)
-            .push(undefined, function () {
-              return {};
-            });
+          return RSVP.all([
+            gadget.updateHeader({
+              selection_url: result_list[1],
+              previous_url: result_list[2],
+              next_url: result_list[3],
+              page_title: options.doc.title
+            }),
+            gadget.harness_version_id ? gadget.jio_get(gadget.harness_version_id) : {version: "default"}
+          ]);
         })
-        .push(function (version) {
-          var item_list;
-          try {
-            item_list = JSON.parse(version.item_list || "[]");
-          } catch (ignore) {
-            item_list = [];
-          }
-          gadget.harness_configuration = buildHarnessConfiguration(
-            item_list.concat(gadget.harness_candidate_item_list)
-          );
-          if (gadget.harness_configuration.setting_dict.hasOwnProperty("thinking")) {
-            gadget.llm_settings.thinking = Boolean(gadget.harness_configuration.setting_dict.thinking);
-          }
-          if (gadget.harness_configuration.setting_dict.hasOwnProperty("max_loop_count")) {
-            gadget.max_loop_count = parseInt(gadget.harness_configuration.setting_dict.max_loop_count, 10) ||
-              gadget.max_loop_count;
-          }
+        .push(function (result_list) {
+          gadget.harness_version = result_list[1].version;
+          return window.ChatHarnessVersion.ensureVersionFolder(gadget, gadget.harness_version_id);
+        })
+        .push(function () {
+          gadget.agent_defer = RSVP.defer();
+          gadget.declareAgent(options);
+        });
+    })
+
+    .declareJob('declareAgent', function (options) {
+      var gadget = this,
+        agent_defer = gadget.agent_defer,
+        element = window.document.createElement("div");
+      element.className = "agent-frame";
+      gadget.element.replaceChildren(element);
+      return gadget.declareGadget((gadget.harness_version_id ? "../" + gadget.harness_version_id + "/" : "") +
+        "gadget_officejs_harness_ai_agent.html", {scope: "gadget_agent", element: element, sandbox: "iframe"})
+        .push(function () {
+          var iframe = gadget.element.querySelector("iframe"),
+            frame_document = iframe.contentWindow.document;
+          frame_document.documentElement.style.height = "auto";
+          frame_document.body.style.height = "auto";
+          frame_document.body.style.overflow = "hidden";
+          new iframe.contentWindow.ResizeObserver(function () {
+            iframe.style.height = frame_document.documentElement.offsetHeight + "px";
+          }).observe(frame_document.body);
           return gadget.changeState({
             jio_key: options.jio_key,
             doc: options.doc
           });
+        })
+        .push(function () {
+          return gadget.getDeclaredGadget("gadget_agent");
+        })
+        .push(function (agent_gadget) {
+          gadget.agent_gadget = agent_gadget;
+          return agent_gadget.render({
+            'chat_state': gadget.state.doc.state,
+            'hateoas_url': gadget.hateoas_url,
+            'jio_key': gadget.state.jio_key,
+            'mcp_server_list': gadget.mcp_server_list,
+            'proxy_server_url': gadget.llm_settings.proxy_server_url,
+            'ask_tool_confirmation': gadget.ask_tool_confirmation,
+            'max_loop_count': gadget.max_loop_count,
+            'harness_version_id': gadget.harness_version_id,
+            'self_improvement_case_id_list': gadget.self_improvement_case_id_list,
+            'author_title': gadget.llm_settings.model,
+            'disable_comment_poll': true,
+            'editor_options': {
+              editor: new window.URL('../app/gadget_editor.html', window.location.href).href,
+              options: {
+                value: "",
+                key: "comment",
+                portal_type: "Artificial Task Line",
+                editable: true,
+                editor: 'codemirror',
+                maximize: true
+              }
+            }
+          });
+        })
+        .push(function () {
+          agent_defer.resolve(gadget.agent_gadget);
+        }, function (error) {
+          agent_defer.reject(error);
+          throw error;
         });
+    })
+
+    .declareMethod('getAgent', function () {
+      return this.agent_defer.promise;
     })
 
     .allowPublicAcquisition('refreshMcpServerAuth', function (argument_list) {
@@ -728,50 +774,6 @@
             .push(function () {
               return refreshed;
             });
-        });
-    })
-    .onStateChange(function () {
-      var gadget = this;
-      return gadget.getDeclaredGadget("gadget_agent")
-        .push(function (agent_gadget) {
-          gadget.agent_gadget = agent_gadget;
-          return agent_gadget.render({
-            'chat_state': gadget.state.doc.state,
-            'hateoas_url': gadget.hateoas_url,
-            'jio_key': gadget.state.jio_key,
-            'mcp_server_list': gadget.mcp_server_list,
-            'proxy_server_url': gadget.llm_settings.proxy_server_url,
-            'ask_tool_confirmation': gadget.ask_tool_confirmation,
-            'max_loop_count': gadget.max_loop_count,
-            'author_title': gadget.llm_settings.model,
-            'disable_comment_poll': true,
-            'editor_options': {
-              editor: 'gadget_editor.html',
-              options: {
-                value: "",
-                key: "comment",
-                portal_type: "Artificial Task Line",
-                editable: true,
-                editor: 'codemirror',
-                maximize: true
-              }
-            }
-          });
-        })
-        .push(function () {
-          return RSVP.all([
-            gadget.getUrlFor({command: 'history_previous'}),
-            gadget.getUrlFor({command: 'selection_previous'}),
-            gadget.getUrlFor({command: 'selection_next'})
-          ]);
-        })
-        .push(function (all_result) {
-          return gadget.updateHeader({
-            selection_url: all_result[0],
-            previous_url: all_result[1],
-            next_url: all_result[2],
-            page_title: gadget.state.doc.title
-          });
         });
     });
 }(window, rJS, RSVP, SimpleQuery, ComplexQuery));

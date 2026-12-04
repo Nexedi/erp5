@@ -47,6 +47,7 @@
   <td></td>
 </tr>
 <!-- The model is told that its HTML was displayed. -->
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Tool result: Displayed "Visualisation test circle" to the user</td>
@@ -109,13 +110,16 @@
 </tr>
 <!-- After a reload, the HTML is shown again from the stored trace of the
      answer. -->
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>refresh</td>
   <td></td>
   <td></td>
 </tr>
 <tal:block metal:use-macro="here/Zuite_CommonTemplateForRenderjsUi/macros/wait_for_app_loaded" />
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//li[contains(@class,'post-answer')]//div[@class='post-visualisation']//div[@class='post-visualisation-title' and text()='Visualisation test circle']</td>
@@ -148,6 +152,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -163,6 +168,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>xpath=(//li[contains(@class,'post-answer')])[last()]//div[@class='post-markdown'][contains(., 'read_cache found:') and contains(., 'circle cx')]</td>
@@ -186,6 +192,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -201,6 +208,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Tool result: Displayed "Visualisation test chart" to the user (a chart</td>
@@ -247,6 +255,7 @@
   <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
@@ -262,6 +271,7 @@
   <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Completed']</td>
   <td></td>
 </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForTextPresent</td>
   <td>Tool result: Displayed "Visualisation test app" to the user (an interactive app</td>
@@ -302,13 +312,16 @@
 </tr>
 <!-- After a reload, the app of the stored answer runs only once its button
      is clicked, and its button stops it. -->
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
 <tr>
   <td>refresh</td>
   <td></td>
   <td></td>
 </tr>
 <tal:block metal:use-macro="here/Zuite_CommonTemplateForRenderjsUi/macros/wait_for_app_loaded" />
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
 <tr>
   <td>waitForElementPresent</td>
   <td>//li[contains(@class,'post-answer')]//div[@class='post-visualisation']//button[@class='post-visualisation-app-button' and text()='Run app']</td>

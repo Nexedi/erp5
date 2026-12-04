@@ -454,22 +454,22 @@
     .declareMethod('render', function (options) {
       var gadget = this;
       gadget.options = options;
-      return gadget.declareGadget(options.editor_options.editor, {
-        element: gadget.element.querySelector('.chat-editor'),
-        scope: "editor",
-        sandbox: "public"
-      })
-      .push(function () {
-        return gadget.translate("Post Comment");
-      })
-      .push(function (translation) {
-        gadget.element.querySelector("[data-i18n='[value]Post Comment']").value = translation;
-        return gadget.changeState({
-          'editor_state': 'initialise',
-          'allow_submit': true,
-          'render_comment': true
+      return new RSVP.Queue(RSVP.all([
+        gadget.declareGadget(options.editor_options.editor, {
+          element: gadget.element.querySelector('.chat-editor'),
+          scope: "editor",
+          sandbox: "public"
+        }),
+        gadget.translate("Post Comment"),
+        gadget.changeState({'render_comment': true})
+      ]))
+        .push(function (result_list) {
+          gadget.element.querySelector("[data-i18n='[value]Post Comment']").value = result_list[1];
+          return gadget.changeState({
+            'editor_state': 'initialise',
+            'allow_submit': true
+          });
         });
-      });
     })
     .allowPublicAcquisition('notifySubmit', function notifySubmit(e) {
       return this.submitPostComment(e);
@@ -533,7 +533,7 @@
     })
     .onLoop(function () {
       var gadget = this;
-      if (gadget.options.disable_comment_poll) {
+      if (!gadget.options || gadget.options.disable_comment_poll || gadget.new_message_element) {
         return;
       }
       return gadget.getCommentPostList(gadget.options.jio_key)
@@ -813,7 +813,7 @@
                         return gadget.changeState({allow_submit: true});
                       });
                   }
-                  location = evt.target.getResponseHeader("X-Location");
+                  location = evt && evt.target && evt.target.getResponseHeader("X-Location");
                   gadget.new_message_element = null;
                   if (location) {
                     uri = new URI(location);

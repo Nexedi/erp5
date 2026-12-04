@@ -4,6 +4,7 @@
   "use strict";
 
   var SUBAGENT_MAX_LOOP_COUNT_CAP = 30,
+    PANIC_KEEP_RECENT_TOKEN_BUDGET = 8000,
     SUBAGENT_TURN_LIMIT_PROMPT = "Turn limit reached: you can not call tools anymore. Give your final " +
       "answer now, with what you found so far, in the form asked in the task.",
     SUBAGENT_EXCLUDED_TOOL_NAME_LIST = ["spawn_subagent", "execution_plan", "visualisation"],
@@ -205,7 +206,7 @@
             retry_count_dict[retry_name] = retry_count + 1;
             if (retry_name === "context_overflow_retry") {
               return gadget.compactMessageList(message_list, {
-                keep_recent_override: window.ChatToolCommon.PANIC_KEEP_RECENT_TOKEN_BUDGET
+                keep_recent_override: PANIC_KEEP_RECENT_TOKEN_BUDGET
               })
                 .push(function (compacted) {
                   window.ChatToolCommon.addUsageTotals(usage_totals, compacted.usage_totals);

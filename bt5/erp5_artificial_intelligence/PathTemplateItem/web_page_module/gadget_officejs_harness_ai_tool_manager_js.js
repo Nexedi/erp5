@@ -3,18 +3,19 @@
 (function (window, rJS, RSVP) {
   "use strict";
 
-  var STATIC_TOOL_SCOPE_LIST = [
-      "tool_run_javascript",
-      "tool_run_wasm",
-      "tool_http_request",
-      "tool_read_document",
-      "tool_load_skill",
-      "tool_execution_plan",
-      "tool_define_tool",
-      "tool_spawn_subagent",
-      "tool_read_cache",
-      "tool_visualisation"
+  var STATIC_TOOL_NAME_LIST = [
+      "run_javascript",
+      "run_wasm",
+      "http_request",
+      "read_document",
+      "load_skill",
+      "execution_plan",
+      "define_tool",
+      "spawn_subagent",
+      "read_cache",
+      "visualisation"
     ],
+    SELF_IMPROVEMENT_TOOL_NAME_LIST = ["run_evaluation", "harness_version"],
     // Result of the tool calls of a response cut by the max output tokens:
     // their arguments may be incomplete (a cut string can still parse), so
     // none of them is run.
@@ -35,8 +36,6 @@
     // message_list keeps that tool removed for the rest of the task.
     TOOL_DISABLED_NOTICE = "This tool is now disabled for the rest of this task.",
     TOOL_CALL_REPEAT_STOP_LIMIT = 5,
-    TOOL_CALL_REPEAT_SYSTEM_PROMPT = "Do not repeat a tool call with the same name and arguments: it " +
-      "gives the same result. Change the arguments, use another tool, or report the problem.",
     USER_REFUSED_TOOL_CALL_RESULT = "Not run: the user refused this call. Do not try to get the same " +
       "result another way: go on with the results you have, or ask the user.",
     TOOL_IMAGE_MESSAGE_PREFIX = "Attached image(s) from tool result: ";
@@ -111,7 +110,7 @@
         content: result
       };
     }
-    validation = window.ChatToolCommon.validateArguments(tool.definition.parameters, args);
+    validation = validateArguments(tool.definition.parameters, args);
     if (validation.error_list.length) {
       return {
         tool_call_id: tool_call.id,
@@ -293,79 +292,150 @@
     });
   }
 
+
+
+  function isOfType(value, type) {
+    if (type === "integer") {
+      return typeof value === "number" && Math.floor(value) === value;
+    }
+    if (type === "array") {
+      return Array.isArray(value);
+    }
+    if (type === "object") {
+      return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+    }
+    if (type === "null") {
+      return value === null;
+    }
+    return typeof value === type;
+  }
+
+  // args checked against the JSON schema of the parameters of a tool: type,
+  // required, enum, properties (no other property is accepted), items.
+  // A number or a boolean given as a string is converted, and a property set
+  // to null is left out. Returns {args, error_list}.
+  function validateArguments(schema, args) {
+    var error_list = [];
+
+    function check(value, value_schema, path) {
+      var type_list,
+        converted,
+        result;
+      if (!value_schema || typeof value_schema !== "object") {
+        return value;
+      }
+      type_list = value_schema.type === undefined ? [] :
+          (Array.isArray(value_schema.type) ? value_schema.type : [value_schema.type]);
+      if (type_list.length && !type_list.some(function (type) {
+          return isOfType(value, type);
+        })) {
+        if (typeof value === "string" && (type_list.indexOf("number") !== -1 ||
+            type_list.indexOf("integer") !== -1) && value.trim() !== "" && !isNaN(Number(value))) {
+          converted = Number(value);
+        } else if (value === "true" || value === "false") {
+          converted = value === "true";
+        }
+        if (converted === undefined || !type_list.some(function (type) {
+            return isOfType(converted, type);
+          })) {
+          error_list.push(path + ": must be " + type_list.join(" or ") + ", got " + JSON.stringify(value));
+          return value;
+        }
+        value = converted;
+      }
+      if (value_schema["enum"] && value_schema["enum"].indexOf(value) === -1) {
+        error_list.push(path + ": must be one of " + JSON.stringify(value_schema["enum"]) + ", got " +
+          JSON.stringify(value));
+      }
+      if (Array.isArray(value) && value_schema.items) {
+        return value.map(function (item, index) {
+          return check(item, value_schema.items, path + "[" + index + "]");
+        });
+      }
+      if (isOfType(value, "object") && value_schema.properties) {
+        result = {};
+        Object.keys(value).forEach(function (name) {
+          var name_path = path ? path + "." + name : name;
+          if (value[name] === null && (value_schema.required || []).indexOf(name) === -1) {
+            return;
+          }
+          if (!value_schema.properties.hasOwnProperty(name)) {
+            error_list.push(name_path + ": not a parameter of this tool (its parameters: " +
+              Object.keys(value_schema.properties).join(", ") + ")");
+            return;
+          }
+          result[name] = check(value[name], value_schema.properties[name], name_path);
+        });
+        (value_schema.required || []).forEach(function (name) {
+          if (!result.hasOwnProperty(name)) {
+            error_list.push((path ? path + "." + name : name) + ": required");
+          }
+        });
+        return result;
+      }
+      return value;
+    }
+
+    args = check(args, schema, "");
+    return { args: args, error_list: error_list };
+  }
+
   rJS(window)
     .declareAcquiredMethod("refreshMcpServerAuth", "refreshMcpServerAuth")
     .declareAcquiredMethod("getDefinedToolList", "getDefinedToolList")
     .declareAcquiredMethod("storeDefinedTool", "storeDefinedTool")
     .declareAcquiredMethod("notifyToolResult", "notifyToolResult")
-    .declareAcquiredMethod("getHarnessConfiguration", "getHarnessConfiguration")
 
     .declareMethod('render', function (options) {
       var gadget = this;
       gadget.options = options;
       gadget.allowed_key_dict = {};
-      return new RSVP.Queue(RSVP.all(STATIC_TOOL_SCOPE_LIST.map(function (scope) {
-          return gadget.getDeclaredGadget(scope);
+      gadget.mcp_unavailable_list = [];
+      return new RSVP.Queue(RSVP.all([
+        new RSVP.Queue(RSVP.all(STATIC_TOOL_NAME_LIST.concat(
+          options.self_improvement_case_id_list && options.self_improvement_case_id_list.length ?
+              SELF_IMPROVEMENT_TOOL_NAME_LIST : []
+        ).map(function (name) {
+          return gadget.getDeclaredGadget("tool_" + name);
         })))
-        .push(function (tool_gadget_list) {
-          return new RSVP.Queue(RSVP.all(tool_gadget_list.map(function (tool_gadget) {
-              return tool_gadget.render(options);
-            })))
-            .push(function () {
-              return new RSVP.Queue(RSVP.all(tool_gadget_list.map(function (tool_gadget) {
+          .push(function (tool_gadget_list) {
+            return new RSVP.Queue(RSVP.all(tool_gadget_list.map(function (tool_gadget) {
+                return tool_gadget.render(options);
+              })))
+              .push(function () {
+                return RSVP.all(tool_gadget_list.map(function (tool_gadget) {
                   return tool_gadget.getDefinition();
-                })))
-                .push(function (definition_list) {
-                  return tool_gadget_list.map(function (tool_gadget, i) {
-                    return { gadget: tool_gadget, definition: definition_list[i] };
-                  });
+                }));
+              })
+              .push(function (definition_list) {
+                return tool_gadget_list.map(function (tool_gadget, i) {
+                  return { gadget: tool_gadget, definition: definition_list[i] };
                 });
-            });
-        })
-        .push(function (static_tool_list) {
-          gadget.tool_list = static_tool_list;
-          gadget.mcp_unavailable_list = [];
-          if (!options.mcp_server_list || !options.mcp_server_list.length) {
-            return;
+              });
+          }),
+        window.ChatMCP.buildToolList(
+          options.mcp_server_list,
+          function onMcpAuthExpired(server_config) {
+            return gadget.refreshMcpServerAuth(server_config);
+          },
+          function onMcpUnavailable(server_config, message) {
+            gadget.mcp_unavailable_list.push(
+              "MCP server \"" + server_config.name + "\" unavailable, its tools are not offered: " + message
+            );
           }
-          return new RSVP.Queue(window.ChatMCP.buildToolList(
-              options.mcp_server_list,
-              function onMcpAuthExpired(server_config) {
-                return gadget.refreshMcpServerAuth(server_config);
-              },
-              function onMcpUnavailable(server_config, message) {
-                gadget.mcp_unavailable_list.push(
-                  "MCP server \"" + server_config.name + "\" unavailable, its tools are not offered: " + message
-                );
-              }
-            ))
-            .push(function (mcp_tool_list) {
-              gadget.tool_list = gadget.tool_list.concat(mcp_tool_list);
-            });
-        })
-        .push(function () {
-          return gadget.getDefinedToolList();
-        })
-        .push(function (spec_list) {
-          return RSVP.all(spec_list.filter(function (spec) {
+        ),
+        gadget.getDefinedToolList()
+      ]))
+        .push(function (result_list) {
+          gadget.tool_list = result_list[0].concat(result_list[1]);
+          return RSVP.all(result_list[2].filter(function (spec) {
             return !findClientTool(spec.name, gadget.tool_list);
           }).map(function (spec) {
             return gadget.createDynamicToolEntry(spec);
           }));
         })
         .push(function (entry_list) {
-          entry_list.forEach(function (entry) {
-            gadget.tool_list.push(entry);
-          });
-          return gadget.getHarnessConfiguration();
-        })
-        .push(function (configuration) {
-          gadget.tool_list.forEach(function (tool) {
-            var definition = configuration.tool_definition_dict[tool.definition.name];
-            if (definition) {
-              tool.definition = Object.assign({}, tool.definition, definition, {name: tool.definition.name});
-            }
-          });
+          gadget.tool_list = gadget.tool_list.concat(entry_list);
         });
     })
     .declareMethod('createDynamicToolEntry', function (spec) {
@@ -454,11 +524,6 @@
         .push(function (read_cache) {
           return read_cache.limitToolArgument(message_list);
         });
-    })
-    .declareMethod('getToolPromptList', function () {
-      return [
-        { role: "system", content: TOOL_CALL_REPEAT_SYSTEM_PROMPT }
-      ];
     })
     // Why configured MCP servers offer no tools, found when rendered.
     .declareMethod('getMcpUnavailableList', function () {

@@ -71,13 +71,18 @@
       <td></td>
     </tr>
     <tr>
+      <td>waitForElementPresent</td>
+      <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and contains(text(), ' models loaded')]</td>
+      <td></td>
+    </tr>
+    <tr>
       <td>select</td>
       <td>id=model</td>
       <td>index=0</td>
     </tr>
     <tr>
       <td>waitForElementPresent</td>
-      <td>//button[@data-i18n='Proceed']</td>
+      <td>//button[@data-i18n='Proceed' and contains(@class, 'ui-icon-warning')]</td>
       <td></td>
     </tr>
     <tr>
@@ -113,6 +118,58 @@
       <td>relative=top</td>
       <td></td>
     </tr>
+  </tal:block>
+
+  <tal:block metal:define-macro="select_agent_frame">
+    <tr>
+      <td>waitForElementPresent</td>
+      <td>//div[contains(@class, 'agent-frame')]//iframe</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>selectFrame</td>
+      <td>//div[contains(@class, 'agent-frame')]//iframe</td>
+      <td></td>
+    </tr>
+  </tal:block>
+
+  <tal:block metal:define-macro="select_top_frame">
+    <tr>
+      <td>selectFrame</td>
+      <td>relative=top</td>
+      <td></td>
+    </tr>
+  </tal:block>
+
+  <tal:block metal:define-macro="new_task">
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
+    <tr>
+      <td>waitForElementPresent</td>
+      <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+      <td></td>
+    </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
+    <tr>
+      <td>click</td>
+      <td>//button[@data-i18n='Menu']</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>waitForElementPresent</td>
+      <td>//a[text()='New Artificial Task']</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>click</td>
+      <td>//a[text()='New Artificial Task']</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>waitForElementPresent</td>
+      <td>//h1[text()='Hello! How can I help you today?']</td>
+      <td></td>
+    </tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
   </tal:block>
 
   <tal:block metal:define-macro="setup_fake_llm_and_new_task">

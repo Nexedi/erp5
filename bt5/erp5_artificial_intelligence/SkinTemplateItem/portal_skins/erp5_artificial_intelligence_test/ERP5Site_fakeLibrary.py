@@ -1,7 +1,7 @@
 """
 A minimal UMD-style script exposing one global, used only by the Zelenium
 test for the libraries of the run_javascript tool
-(testOfficeJSHarnessAIRunJavascriptTool.zpt).
+(testOfficeJSHarnessAIRunCodeTool.zpt).
 Loaded by gadget_officejs_harness_ai_sandbox_worker_js.js's loadLibraries(),
 which runs classic/UMD scripts with importScripts() and auto-detects whichever
 global newly appeared - same-origin (allowed by the 'self' of the script-src

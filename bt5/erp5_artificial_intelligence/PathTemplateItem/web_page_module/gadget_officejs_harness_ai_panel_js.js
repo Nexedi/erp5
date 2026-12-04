@@ -61,6 +61,8 @@
               {command: 'display', options: {page: "ojs_harness_ai_homepage"}},
               {command: 'display'},
               {command: 'display', options: {page: "ojs_local_controller", portal_type: "Web Page Module"}},
+              {command: 'display', options: {page: "ojs_harness_ai_evaluation"}},
+              {command: 'display', options: {page: "ojs_harness_ai_versions"}},
               {command: 'display', options: {page: "ojs_harness_ai_setting"}},
               {command: 'display', options: {page: "ojs_harness_ai_external_service"}}
             ]),
@@ -68,6 +70,8 @@
               'New Artificial Task',
               'Artificial Task Module',
               'Defined Tools',
+              'Evaluation',
+              'Harness Versions',
               'Setting',
               'External service'
             ])
@@ -79,6 +83,8 @@
               'home', null,
               'clipboard', null,
               'wrench', null,
+              'bar-chart-o', null,
+              'cogs', null,
               'sliders', 's',
               'external-link', null
             ];

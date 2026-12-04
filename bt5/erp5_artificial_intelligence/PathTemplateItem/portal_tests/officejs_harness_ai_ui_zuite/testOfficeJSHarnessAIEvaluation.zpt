@@ -17,8 +17,33 @@
 </tr>
 <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/setup_fake_llm_and_new_task" />
 <tr>
-  <td>open</td>
-  <td>${base_url}/web_site_module/officejs_harness_ai/#/?page=ojs_harness_ai_evaluation</td>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='Evaluation']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='Evaluation']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@name='load_default_case']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@name='load_default_case']</td>
   <td></td>
 </tr>
 <tr>

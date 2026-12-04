@@ -228,7 +228,7 @@ hr#post_item {
 }
 
 #post_list li.post-tool summary::before {
-  content: "\1F527";
+  content: "\1F463";
   margin-right: 0.45em;
 }
 

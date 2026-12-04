@@ -187,7 +187,7 @@
       result;
 
     if (!pending_raw || !result_raw) {
-      return RSVP.resolve(null);
+      return null;
     }
     window.sessionStorage.removeItem(PENDING_STORAGE_KEY);
     window.sessionStorage.removeItem(RESULT_STORAGE_KEY);
@@ -195,7 +195,7 @@
       pending = JSON.parse(pending_raw);
       result = JSON.parse(result_raw);
     } catch (ignore) {
-      return RSVP.resolve(null);
+      return null;
     }
 
     if (result.error) {
@@ -221,7 +221,7 @@
   function refresh(oauth_state) {
     var body;
     if (!oauth_state || !oauth_state.refresh_token) {
-      return RSVP.resolve(null);
+      return null;
     }
     body = new URLSearchParams();
     body.set("grant_type", "refresh_token");
