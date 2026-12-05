@@ -2,6 +2,7 @@
 from __future__ import absolute_import
 import six
 from . import XMLObjects
+from Products.ERP5Type.Utils import unicode2str
 from Products.Formulator.TALESField import TALESMethod
 from Products.Formulator.MethodField import Method
 
@@ -50,14 +51,14 @@ def XMLToForm(s, form, override_encoding=None):
         elif setting == 'row_length':
             v = int(value.text)
         else:
-            v = encode(value.text, encoding)
+            v = unicode2str(value.text)
         setattr(form, setting, v)
 
     # create groups
     has_default = 0
     for group in top.first.form.first.groups.elements.group:
         # get group title and create group
-        group_title = encode(group.first.title.text, encoding)
+        group_title = unicode2str(group.first.title.text)
         if group_title == 'Default':
             has_default = 1
         form.add_group(group_title)
@@ -66,8 +67,8 @@ def XMLToForm(s, form, override_encoding=None):
             # empty <fields> element
             continue
         for entry in group.first.fields.elements.field:
-            id = str(encode(entry.first.id.text, encoding))
-            meta_type = encode(entry.first.type.text, encoding)
+            id = str(unicode2str(entry.first.id.text))
+            meta_type = unicode2str(entry.first.type.text)
             try:
                 form._delObject(id)
             except (KeyError, AttributeError):
@@ -89,15 +90,15 @@ def XMLToForm(s, form, override_encoding=None):
                 elif value.attributes.get('type') == 'list':
                     # XXX bare eval here (this may be a security leak ?)
                     field.values[name] = eval(
-                        encode(value.text, encoding))
+                        unicode2str(value.text))
                 else:
-                    field.values[name] = encode(value.text, encoding)
+                    field.values[name] = unicode2str(value.text)
 
             # set tales
             tales = entry.first.tales
             for name in tales.getElementNames():
                 field.tales[name] = TALESMethod(
-                    encode(getattr(tales.first, name).text, encoding))
+                    unicode2str(getattr(tales.first, name).text))
 
             # set messages
             if hasattr(entry.first, 'messages'):
@@ -105,7 +106,7 @@ def XMLToForm(s, form, override_encoding=None):
                 entries = getattr(messages.elements, 'message', [])
                 for entry in entries:
                     name = entry.attributes.get('name')
-                    text = encode(entry.text, encoding)
+                    text = unicode2str(entry.text)
                     field.message_values[name] = text
 
             # set delegated_list, mean ProxyField
@@ -126,9 +127,3 @@ def XMLToForm(s, form, override_encoding=None):
     if not has_default:
         form.move_group_down('Default')
         form.remove_group('Default')
-
-def encode(text, encoding):
-    if six.PY3 or encoding is None:
-        return text
-    else:
-        return text.encode(encoding)
