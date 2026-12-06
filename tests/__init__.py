@@ -284,6 +284,7 @@ class ERP5TestWithCodingStyle(ERP5):
     super(ERP5TestWithCodingStyle, self).__init__(*args, **kw)
     self.coding_style_test_suite = ERP5BusinessTemplateCodingStyleTestSuite(*args, **kw)
     self.coding_style_test_suite._instance = self._instance
+    self.coding_style_test_suite.mysql_db_count = self.mysql_db_count
 
   def getTestList(self):
     self._coding_style_test_list = self.coding_style_test_suite.getTestList()
