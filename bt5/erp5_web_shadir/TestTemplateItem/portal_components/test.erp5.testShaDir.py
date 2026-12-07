@@ -34,7 +34,6 @@ import hashlib
 import json
 import random
 from base64 import b64encode
-from unittest import expectedFailure
 from Products.ERP5Type.tests.ERP5TypeTestCase import ERP5TypeTestCase
 from erp5.component.test.ShaDirMixin import ShaDirMixin
 from Products.ERP5Type.Utils import bytes2str, str2bytes
@@ -171,10 +170,10 @@ class TestShaDir(ShaDirMixin, ERP5TypeTestCase):
     self.assertEqual(1, len(information_list))
     self.assertEqual(json.dumps(information_list[0]), bytes2str(self.data))
 
-  @expectedFailure
   def test_post_information_more_than_once_no_tic(self):
     """
-      Check if posting information is working.
+      Check that the second entry of a key uses the Data Set of the first
+      entry, before the Data Set is indexed.
     """
     self.postInformation()
     self.commit()
@@ -182,7 +181,6 @@ class TestShaDir(ShaDirMixin, ERP5TypeTestCase):
     self.postInformation()
     self.tic()
 
-    # This is the expected failure:
     self.assertEqual(1,
       self.portal.portal_catalog.countResults(reference=self.key)[0][0])
     data_set = self.portal.portal_catalog.getResultValue(
@@ -192,10 +190,69 @@ class TestShaDir(ShaDirMixin, ERP5TypeTestCase):
 
     document_list = data_set.getFollowUpRelatedValueList()
 
+    # The second entry does not archive the first one: the first entry is not
+    # indexed yet.
     self.assertEqual([self.sha512sum, self.sha512sum], [q.getReference() for q \
         in document_list])
-    self.assertEqual(sorted(['published', 'archived']), sorted([
-        q.getValidationState() for q in document_list]))
+
+  def _newDataSetWithGeneratedId(self, key):
+    data_set = self.portal.data_set_module.newContent(portal_type='Data Set',
+                                                      reference=key)
+    data_set.publish()
+    self.tic()
+    self.assertFalse(data_set.getId().startswith('shadir_'))
+    return data_set
+
+  def test_post_information_data_set_with_generated_id(self):
+    """
+      Check that an entry uses the Data Set of its key that has a
+      generated id.
+    """
+    data_set = self._newDataSetWithGeneratedId(self.key)
+
+    self.postInformation()
+    self.tic()
+
+    self.assertEqual([data_set], self.portal.data_set_module.contentValues())
+    document, = self.portal.document_module.contentValues()
+    self.assertEqual(data_set, document.getFollowUpValue())
+
+    result, data = self.getInformation()
+    self.assertEqual(result, six.moves.http_client.OK)
+    self.assertEqual(json.loads(data), [self.data_list])
+
+  def test_get_information_from_data_sets_with_same_reference(self):
+    """
+      Check that GET returns the entries of all the Data Sets of the key.
+    """
+    data_set_list = [self._newDataSetWithGeneratedId(self.key),
+                     self._newDataSetWithGeneratedId(self.key)]
+    self.postInformation()
+    self.tic()
+
+    sha512_2 = hashlib.sha512(str2bytes(str(random.random()))).hexdigest()
+    data_list_2 = [json.dumps({
+                      'sha512': sha512_2,
+                      'creation_date': str(self.creation_date),
+                      'expiration_date': str(self.expiration_date),
+                      'distribution': self.distribution,
+                      'architecture': self.architecture}),
+                      bytes2str(b64encode(b"User SIGNATURE goes here."))]
+    self.postInformation(data=json.dumps(data_list_2))
+    self.tic()
+    # Put the 2 entries on 2 Data Sets with the same reference.
+    document_2, = [x for x in self.portal.document_module.contentValues()
+                   if json.loads(x.getData()) == data_list_2]
+    data_set_list.remove(document_2.getFollowUpValue())
+    document_2.setFollowUpValue(data_set_list[0])
+    self.tic()
+    self.assertEqual(2, len(set(x.getFollowUp() for x in
+                                self.portal.document_module.contentValues())))
+
+    result, data = self.getInformation()
+    self.assertEqual(result, six.moves.http_client.OK)
+    self.assertEqual(sorted(json.loads(data)),
+                     sorted([self.data_list, data_list_2]))
 
   def test_get_information_for_single_data_set(self):
     """

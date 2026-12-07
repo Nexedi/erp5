@@ -58,14 +58,17 @@ def WebSection_getDocumentValue(self, key, portal=None, language=None,\
   if portal is None:
     portal = self.getPortalObject()
 
-  data_set = portal.portal_catalog.getResultValue(portal_type='Data Set',
-                                                  reference=key)
+  # A key can have more than one Data Set with a generated id: 2 requests
+  # that add the first entry of the key at the same time can make them.
+  # Return the entries of all of them.
+  data_set_uid_list = [brain.uid for brain in portal.portal_catalog(
+    portal_type='Data Set', reference=key)]
 
   # Return the SIGNATURE file, if the document exists.
-  if data_set is not None:
+  if data_set_uid_list:
     document_list = [loads(document.getData())
                        for document in portal.portal_catalog(
-                         follow_up_uid=data_set.getUid(),
+                         follow_up_uid=data_set_uid_list,
                          validation_state='published')]
 
     temp_file = self.newContent(temp_object=True, portal_type='File', id='%s.txt' % key)
@@ -74,6 +77,32 @@ def WebSection_getDocumentValue(self, key, portal=None, language=None,\
     return temp_file.getObject()
 
   return None
+
+def _getDataSetValue(portal, key):
+  """
+    Return the Data Set of the key. Create it if it does not exist.
+
+    The id of a new Data Set comes from the key. If 2 requests add the first
+    entry of a key at the same time, they create 2 objects with the same id:
+    the second commit gets a ConflictError, and the request is done again.
+    Then the Data Set is found with its id, even if it is not indexed yet.
+  """
+  data_set_module = portal.data_set_module
+  data_set_id = 'shadir_' + hashlib.sha256(str2bytes(key)).hexdigest()
+  data_set = data_set_module._getOb(data_set_id, None)
+  if data_set is None:
+    # Data Set with a generated id.
+    data_set = portal.portal_catalog.getResultValue(portal_type='Data Set',
+                                                    reference=key,
+                                                    sort_on=(('uid', 'ASC'),))
+    if data_set is None:
+      data_set = data_set_module.newContent(portal_type='Data Set',
+                                            id=data_set_id,
+                                            reference=key)
+      with super_user():
+        # security check should be done already.
+        data_set.publish()
+  return data_set
 
 def WebSection_setObject(self, id, ob, **kw): # pylint: disable=redefined-builtin
   """
@@ -94,15 +123,7 @@ def WebSection_setObject(self, id, ob, **kw): # pylint: disable=redefined-builti
 
   expiration_date = metadata.get('expiration_date')
 
-  data_set = portal.portal_catalog.getResultValue(portal_type='Data Set',
-                                                  reference=id)
-  if data_set is None:
-    data_set = portal.data_set_module.newContent(portal_type='Data Set',
-                                                 reference=id)
-    with super_user():
-      # security check should be done already.
-      data_set.publish()
-
+  data_set = _getDataSetValue(portal, id)
 
   reference = hashlib.sha512(data).hexdigest()
   ob.setFollowUp(data_set.getRelativeUrl())
