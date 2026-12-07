@@ -67,7 +67,7 @@ def XMLToForm(s, form, override_encoding=None):
             # empty <fields> element
             continue
         for entry in group.first.fields.elements.field:
-            id = str(unicode2str(entry.first.id.text))
+            id = unicode2str(entry.first.id.text)
             meta_type = unicode2str(entry.first.type.text)
             try:
                 form._delObject(id)

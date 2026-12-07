@@ -140,12 +140,12 @@ class SerializeTestCase(unittest.TestCase):
 </form>'''
         XMLToForm(xml, form)
         s = formToXML(form)
-        f = open('output1.txt', 'wb')
+        f = open('output1.txt', 'w')
         f.write(s)
         f.close()
         form2 = ZMIForm('another', 'Something')
         XMLToForm(xml, form2)
-        f = open('output2.txt', 'wb')
+        f = open('output2.txt', 'w')
         f.write(formToXML(form2))
         f.close()
 

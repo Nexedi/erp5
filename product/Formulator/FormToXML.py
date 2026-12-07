@@ -77,11 +77,10 @@ def formToXML(form, prologue=1):
           delegated_list.sort()
           [SubElement(delegated_list_element, delegated) for delegated in delegated_list]
 
-    encoding = 'utf-8' if form.unicode_mode else form.stored_encoding
     xml = etree.tostring(
       form_as_xml,
-      encoding=encoding,
+      encoding='utf-8',
       xml_declaration=True,
       pretty_print=True,
     )
-    return xml
+    return bytes2str(xml)
