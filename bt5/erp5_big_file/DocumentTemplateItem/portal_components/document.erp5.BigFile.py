@@ -168,6 +168,10 @@ class BigFile(File):
     return mtime
 
   def _range_request_handler(self, REQUEST, RESPONSE):
+    data = self._baseGetData()
+    return self._iter_range(REQUEST, RESPONSE, data)
+
+  def _iter_range(self, REQUEST, RESPONSE, data):
     # HTTP Range header handling: return the response body if we serve a
     # range chunk out of our data, or None otherwise.
     range_ = REQUEST.get_header('Range', None)
@@ -181,8 +185,6 @@ class BigFile(File):
       return
 
     ranges = HTTPRangeSupport.parseRange(range_)
-
-    data = self._baseGetData()
 
     if if_range is not None:
       # Only send ranges if the data isn't modified, otherwise send
