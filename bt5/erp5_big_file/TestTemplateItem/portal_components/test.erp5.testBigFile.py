@@ -228,7 +228,7 @@ class TestBTreeData(ERP5TypeTestCase):
       pass
     checkBTreeData(data, 510, 0, 10, b'0001020304', [x * 10 for x in range(51)])
 
-class TestBigFile(ERP5TypeTestCase):
+class BigFileTestCase(ERP5TypeTestCase):
 
   # check that object (document) method corresponding to request returns
   # result, with expected response body, status and headers
@@ -257,6 +257,8 @@ class TestBigFile(ERP5TypeTestCase):
       rv = request.RESPONSE.getHeader(h)
       self.assertEqual(v, rv, '%s: %r != %r' % (h, v, rv))
 
+
+class TestBigFile(BigFileTestCase):
 
   # basic tests for working with BigFile via its public interface
   def testBigFile_01_Basic(self):
