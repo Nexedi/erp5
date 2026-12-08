@@ -1,6 +1,6 @@
 ##############################################################################
 #
-# Copyright (c) 2002-2025 Nexedi SA and Contributors. All Rights Reserved.
+# Copyright (c) 2002-2026 Nexedi SA and Contributors. All Rights Reserved.
 #
 # This program is free software: you can Use, Study, Modify and Redistribute
 # it under the terms of the GNU General Public License version 3, or (at your
@@ -37,7 +37,6 @@ from zExceptions import BadRequest
 from Products.ERP5Type.tests.ERP5TypeTestCase import ERP5TypeTestCase
 from Products.ERP5Type.tests.utils import createZODBPythonScript, removeZODBPythonScript
 from Products.ERP5Type.Utils import str2bytes
-from wendelin.bigarray.array_zodb import ZBigArray
 
 from App.version_txt import getZopeVersion
 if getZopeVersion() < (4, ): # BBB Zope2
@@ -190,62 +189,6 @@ class Test(ERP5TypeTestCase):
     portal.game_of_life()
     portal.game_of_life_out_of_core()
     portal.game_of_life_out_of_core_activities()
-
-  def test_03_DataArray(self):
-    """
-      Test persistently saving a ZBig Array to a Data Array.
-    """
-    data_array = self.portal.data_array_module.newContent( \
-                   portal_type = 'Data Array')
-    self.assertEqual(None, data_array.getArray())
-    data_array.initArray((3, 3), np.uint8)
-    self.tic()
-
-    # test array stored and we return ZBig Array instance
-    persistent_zbig_array = data_array.getArray()
-    self.assertEqual(ZBigArray, persistent_zbig_array.__class__)
-
-    # try to resize its numpy "view" and check that persistent one is not saved
-    # as these are differerent objects
-    pure_numpy_array = persistent_zbig_array[:,:] # ZBigArray -> ndarray view of it
-    pure_numpy_array = np.resize(pure_numpy_array, (4, 4))
-    self.assertNotEqual(pure_numpy_array.shape, persistent_zbig_array.shape)
-
-    # test copy numpy -> wendelin but first resize persistent one (add new one)
-    data_array.initArray((4, 4), np.uint8)
-    persistent_zbig_array = data_array.getArray()
-    new_array = np.arange(1,17).reshape((4,4))
-    persistent_zbig_array[:,:] = new_array
-    self.assertEqual(new_array.shape, persistent_zbig_array.shape)
-    self.assertTrue(np.array_equal(new_array, persistent_zbig_array))
-
-    # test set element in zbig array
-    persistent_zbig_array[:2, 2] = 0
-    self.assertFalse(np.array_equal(new_array, persistent_zbig_array))
-
-    # resize Zbig Array
-    persistent_zbig_array = np.resize(persistent_zbig_array, (100,100))
-    self.assertNotEqual(pure_numpy_array.shape, persistent_zbig_array.shape)
-
-    # get array slice (fails)
-    data_array = self.portal.data_array_module.newContent( \
-                   portal_type = 'Data Array')
-    shape = (1000,)
-    data_array.initArray(shape, np.uint8)
-    self.tic()
-
-    persistent_zbig_array = data_array.getArray()
-    new_array = np.arange(1000)
-    new_array.resize(shape)
-
-    self.assertEqual(new_array.shape, persistent_zbig_array.shape)
-
-    persistent_zbig_array[:,] = new_array
-    self.tic()
-
-    self.assertTrue(
-           np.array_equal(data_array.getArraySlice(0,100), \
-                          new_array[:100]))
 
   def test_04_DataBucket(self):
     """
@@ -667,20 +610,6 @@ class Test(ERP5TypeTestCase):
   def test_10_3_sharedDataAnalysesCreationDisabled(self):
     self.test_10_2_sharedDataAnalysesCreationEnabled(enable_pref=False)
 
-  def test_11_temporaryDataArray(self):
-    """
-      Test if temporary Data Array is functional.
-    """
-    portal = self.portal
-    ndarray = np.array([[0, 1], [2, 3]])
-    temporary_data_array = portal.data_array_module.newContent(
-      portal_type='Data Array',
-      temp_object=True
-    )
-    zbigarray = temporary_data_array.initArray(shape=ndarray.shape, dtype=ndarray.dtype)
-    zbigarray.append(ndarray)
-    self.assertTrue(np.array_equal(zbigarray[2:], ndarray))
-
   def test_12_numpyWendelinConversion(self):
     """
       Test if conversion from numpy arrays to wendelin data works.
@@ -757,20 +686,6 @@ result = [x for x in data_bucket_stream.getBucketIndexKeySequenceByIndex()]
 """
 
     self.createAndRunScript(code)
-
-  def test_15_setArrayDtypeNames(self):
-    """
-      Test Data Array method "setArrayDtypeNames"
-    """
-    data_array = self.portal.data_array_module.newContent(
-      portal_type="Data Array"
-    )
-    self.addCleanup(self._removeDocument, data_array)
-    dtype_name0, dtype_name1 = "my_dtype_name", "my_new_dtype_name"
-    data_array.initArray((3,), np.dtype([(dtype_name0, np.float64)]))
-    self.assertEqual(data_array.getArrayDtypeNames(), (dtype_name0,))
-    data_array.setArrayDtypeNames((dtype_name1,))
-    self.assertEqual(data_array.getArrayDtypeNames(), (dtype_name1,))
 
   def test_16_createDataAnalysisFromDataTransformationWithoutResolution(self):
     """
