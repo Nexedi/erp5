@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 ##############################################################################
 #
-# Copyright (c) 2015 Nexedi SA and Contributors. All Rights Reserved.
+# Copyright (c) 2015-2026 Nexedi SA and Contributors. All Rights Reserved.
 #                    Ivan Tyagov <ivan@nexedi.com>
 #
 # This program is free software: you can Use, Study, Modify and Redistribute
@@ -27,18 +27,7 @@ from erp5.component.document.BigFile import BigFile
 from wendelin.bigarray.array_zodb import ZBigArray
 from erp5.component.document.File import _MARKER
 from wendelin.bigarray.array_ram import RAMArray
-from ZPublisher import HTTPRangeSupport
-from zope.datetime import rfc1123_date
-from DateTime import DateTime
 import transaction
-import six
-
-if six.PY3:
-  long_or_int = int
-  from email.generator import _make_boundary as choose_boundary
-else:
-  long_or_int = long  # pylint:disable=undefined-variable
-  from mimetools import choose_boundary  # pylint:disable=import-error
 
 
 class DataArray(BigFile):
@@ -158,18 +147,15 @@ class DataArray(BigFile):
     """
       Support streaming
     """
-    if self._range_request_handler(REQUEST, RESPONSE):
-      # we served a chunk of content in response to a range request.
-      return ''
+    range_body = self._range_request_handler(REQUEST, RESPONSE)
+    if range_body is not None:
+      # we serve a chunk of content in response to a range request.
+      return range_body
 
     # return default view
     return self.view()
 
-  # FIXME this duplicates a lot of code from ERP5's BigFile
-  # -> TODO reuse BigFile streaming capability without copying its code
   def _range_request_handler(self, REQUEST, RESPONSE):
-    # HTTP Range header handling: return True if we've served a range
-    # chunk out of our data.
     # convert ranges from bytes to array indices
     slice_index = REQUEST.get('slice_index', None)
     if slice_index is not None:
@@ -181,126 +167,30 @@ class DataArray(BigFile):
                                       index.get('step')))
       list_index = REQUEST.get('list_index', None)
       if list_index is not None:
-        RESPONSE.write(self.getArray()[tuple(slice_index_list)][list_index].tobytes())
-      else:
-        RESPONSE.write(self.getArray()[tuple(slice_index_list)].tobytes())
-      return True
+        return self.getArray()[tuple(slice_index_list)][list_index].tobytes()
+      return self.getArray()[tuple(slice_index_list)].tobytes()
 
-    http_range = REQUEST.get_header('Range', None)
-    request_range = REQUEST.get_header('Request-Range', None)
-    if request_range is not None:
-      # Netscape 2 through 4 and MSIE 3 implement a draft version
-      # Later on, we need to serve a different mime-type as well.
-      http_range = request_range
-    if_range = REQUEST.get_header('If-Range', None)
-    if http_range is not None:
-      ranges = HTTPRangeSupport.parseRange(http_range)
-
-      array = self.getArray()
-
-      if if_range is not None:
-        # Only send ranges if the data isn't modified, otherwise send
-        # the whole object. Support both ETags and Last-Modified dates!
-        if len(if_range) > 1 and if_range[:2] == 'ts':
-          # ETag:
-          if if_range != self.http__etag():
-            # Modified, so send a normal response. We delete
-            # the ranges, which causes us to skip to the 200
-            # response.
-            ranges = None
-        else:
-          # Date
-          date = if_range.split( ';')[0]
-          try: mod_since=long_or_int(DateTime(date).timeTime())
-          except Exception: mod_since=None
-          if mod_since is not None:
-            last_mod = self._data_mtime()
-            if last_mod is None:
-              last_mod = 0
-            last_mod = long_or_int(last_mod)
-            if last_mod > mod_since:
-              # Modified, so send a normal response. We delete
-              # the ranges, which causes us to skip to the 200
-              # response.
-              ranges = None
-
-      if ranges:
-        # Search for satisfiable ranges.
-        satisfiable = 0
-        for start, end in ranges:
-          if start < self.getSize():
-            satisfiable = 1
-            break
-
-        if not satisfiable:
-          RESPONSE.setHeader('Content-Range',
-              'bytes */%d' % self.getSize())
-          RESPONSE.setHeader('Accept-Ranges', 'bytes')
-          RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
-          RESPONSE.setHeader('Content-Type', self.content_type)
-          RESPONSE.setHeader('Content-Length', self.getSize())
-          RESPONSE.setStatus(416)
-          return True
-
-        ranges = HTTPRangeSupport.expandRanges(ranges, self.getSize())
+    data = ArrayByteIter(self.getArray())
+    return self._iter_range(REQUEST, RESPONSE, data)
 
 
-        if len(ranges) == 1:
-          # Easy case, set extra header and return partial set.
-          start, end = ranges[0]
-          size = end - start
+class ArrayByteIter(object):
+  """Helper to iterate array data"""
 
-          RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
-          RESPONSE.setHeader('Content-Type', self.content_type)
-          RESPONSE.setHeader('Content-Length', size)
-          RESPONSE.setHeader('Accept-Ranges', 'bytes')
-          RESPONSE.setHeader('Content-Range',
-              'bytes %d-%d/%d' % (start, end - 1, self.getSize()))
-          RESPONSE.setStatus(206) # Partial content
+  def __init__(self, array):
+    self.array = array
+    self._nbytes = array.nbytes if array is not None else None
 
-          # convert array to bytes
-          data = array[:].view('<b').reshape((-1,))[start:end].tobytes()
-          RESPONSE.setBody(data, lock=True)
+  def __getitem__(self, key):
+    view = self.array[:].view('<b').reshape((-1,))
+    if isinstance(key, slice):
+      return view[key.start:key.stop].tobytes()
+    return view[key].tobytes()
 
-        else:
-          boundary = choose_boundary()
-
-          # Calculate the content length
-          size = (8 + len(boundary) + # End marker length
-              len(ranges) * (         # Constant lenght per set
-                  49 + len(boundary) + len(self.content_type) +
-                  len('%d' % self.getSize())))
-          for start, end in ranges:
-            # Variable length per set
-            size = (size + len('%d%d' % (start, end - 1)) +
-                end - start)
-
-          # Some clients implement an earlier draft of the spec, they
-          # will only accept x-byteranges.
-          draftprefix = (request_range is not None) and 'x-' or ''
-
-          RESPONSE.setHeader('Content-Length', size)
-          RESPONSE.setHeader('Accept-Ranges', 'bytes')
-          RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
-          RESPONSE.setHeader('Content-Type',
-              'multipart/%sbyteranges; boundary=%s' % (
-                  draftprefix, boundary))
-          RESPONSE.setStatus(206) # Partial content
-
-          data = ''
-          for start, end in ranges:
-            data = '{data}\r\n--{boundary}\r\n'\
-                   'Content-Type: {content_type}\r\n'\
-                   'Content-Range: bytes {start:d}-{end:d}/{size:d}\r\n\r\n'\
-                   '{array}'.format(data=data,
-                             boundary=boundary,
-                             content_type=self.content_type,
-                             start=start,
-                             end=end-1,
-                             size=self.getSize(),
-                             array=array[:].view('<b').reshape((-1,))[start:end].tobytes())
-
-          data = '{}\r\n--{}--\r\n'.format(data, boundary)
-          RESPONSE.setBody(data, lock=True)
-          return True
-
+  def iterate(self, start, size, chunk_size=1 << 16):
+    if self._nbytes is None:
+      return
+    view = self.array[:].view('<b').reshape((-1,))
+    end = min(start + size, self._nbytes)
+    for i in range(start, end, chunk_size):
+      yield view[i:min(i + chunk_size, end)].tobytes()
