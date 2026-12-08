@@ -166,9 +166,8 @@ class DataArray(BigFile):
                                       index.get('stop'),
                                       index.get('step')))
       list_index = REQUEST.get('list_index', None)
-      if list_index is not None:
-        return self.getArray()[tuple(slice_index_list)][list_index].tobytes()
-      return self.getArray()[tuple(slice_index_list)].tobytes()
+      view = self.getArray()[tuple(slice_index_list)]
+      return (view if list_index is None else view[list_index]).tobytes()
 
     data = ArrayByteIter(self.getArray())
     return self._iter_range(REQUEST, RESPONSE, data)
