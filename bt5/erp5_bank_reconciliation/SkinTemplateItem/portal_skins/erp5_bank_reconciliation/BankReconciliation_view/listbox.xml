@@ -14,6 +14,7 @@
                 <string>enabled</string>
                 <string>portal_types</string>
                 <string>selection_name</string>
+                <string>sort</string>
                 <string>title</string>
               </list>
             </value>
@@ -114,6 +115,10 @@
                           <string>Third Party</string>
                         </tuple>
                         <tuple>
+                          <string>source_account</string>
+                          <string>Source Account</string>
+                        </tuple>
+                        <tuple>
                           <string>start_date</string>
                           <string>Transaction Date</string>
                         </tuple>
@@ -154,6 +159,17 @@
                 <item>
                     <key> <string>selection_name</string> </key>
                     <value> <string>bank_reconciliation_transaction_selection</string> </value>
+                </item>
+                <item>
+                    <key> <string>sort</string> </key>
+                    <value>
+                      <list>
+                        <tuple>
+                          <string>start_date</string>
+                          <string>Transaction Date</string>
+                        </tuple>
+                      </list>
+                    </value>
                 </item>
                 <item>
                     <key> <string>target</string> </key>
