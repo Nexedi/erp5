@@ -66,10 +66,19 @@ def WebSection_getDocumentValue(self, key, portal=None, language=None,\
 
   # Return the SIGNATURE file, if the document exists.
   if data_set_uid_list:
-    document_list = [loads(document.getData())
-                       for document in portal.portal_catalog(
-                         follow_up_uid=data_set_uid_list,
-                         validation_state='published')]
+    # The publication of an entry archives the published entries with the
+    # same content, but it finds them in the catalog. 2 requests that send the
+    # same entry before indexation publish 2 documents with the same
+    # reference. Return each entry only one time.
+    reference_set = set()
+    document_list = []
+    for document in portal.portal_catalog(follow_up_uid=data_set_uid_list,
+                                          validation_state='published',
+                                          sort_on=(('uid', 'ASC'),)):
+      reference = document.getReference()
+      if reference not in reference_set:
+        reference_set.add(reference)
+        document_list.append(loads(document.getData()))
 
     temp_file = self.newContent(temp_object=True, portal_type='File', id='%s.txt' % key)
     temp_file.setData(str2bytes(dumps(document_list)))

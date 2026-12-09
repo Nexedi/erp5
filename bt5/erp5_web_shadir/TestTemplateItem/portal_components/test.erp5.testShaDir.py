@@ -195,6 +195,11 @@ class TestShaDir(ShaDirMixin, ERP5TypeTestCase):
     self.assertEqual([self.sha512sum, self.sha512sum], [q.getReference() for q \
         in document_list])
 
+    # GET returns the entry only one time.
+    result, data = self.getInformation()
+    self.assertEqual(result, six.moves.http_client.OK)
+    self.assertEqual([json.loads(self.data)], json.loads(data))
+
   def _newDataSetWithGeneratedId(self, key):
     data_set = self.portal.data_set_module.newContent(portal_type='Data Set',
                                                       reference=key)
