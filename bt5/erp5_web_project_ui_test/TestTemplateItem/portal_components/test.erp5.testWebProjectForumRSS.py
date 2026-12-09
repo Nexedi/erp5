@@ -26,6 +26,8 @@ import unittest
 from collections import OrderedDict
 from xml.dom.minidom import parseString
 from DateTime import DateTime
+from six.moves.urllib.parse import parse_qs, urlparse
+from zExceptions import NotFound
 import Products.ERP5.tests
 from Products.ERP5Type.tests.ERP5TypeTestCase import ERP5TypeTestCase
 from Products.ERP5Type.tests.utils import FileUpload
@@ -549,6 +551,174 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertIn('access_token=%s' % token.getId(), result['rss_url'])
     self.assertIn('access_token_secret=%s' % token.getReference(),
                   result['rss_url'])
+
+  def _createForum(self, title, publish=True):
+    forum = self.portal.discussion_forum_module.newContent(
+      portal_type='Discussion Forum', title=title)
+    if publish:
+      forum.publish()
+    self.tic()
+    return forum
+
+  def _hideFromNonManager(self, forum):
+    forum.manage_permission('View', ['Manager'], 0)
+    forum.reindexObject()
+    self.tic()
+
+  def _createTokenReader(self, login_reference):
+    """Non-Manager reader allowed to mint access tokens, as in production."""
+    person = self.portal.person_module.newContent(
+      portal_type='Person', reference='TESTP-%s' % login_reference)
+    person.manage_setLocalRoles(person.getUserId(), ['Auditor'])
+    person.newContent(portal_type='Assignment').open()
+    person.newContent(portal_type='ERP5 Login',
+                      reference=login_reference).validate()
+    self.portal.access_token_module.manage_addLocalRoles(
+      person.getUserId(), ['Author'])
+    self.tic()
+
+  def _getOpmlOutlineList(self):
+    """Feed outlines of the OPML export, after checking its OPML 2.0 frame."""
+    doc = parseString(
+      self._getForumFeedSection().WebSection_viewForumFeedListAsOPML())
+    opml = doc.documentElement
+    self.assertEqual('opml', opml.tagName)
+    self.assertEqual('2.0', opml.getAttribute('version'))
+    body, = opml.getElementsByTagName('body')
+    wrapper, = [x for x in body.childNodes if x.nodeType == x.ELEMENT_NODE]
+    self.assertEqual('Project forums', wrapper.getAttribute('text'))
+    return wrapper.getElementsByTagName('outline')
+
+  def test_forum_feed_forum_rss_serves_one_forum(self):
+    """The per-forum endpoint of the section renders the forum's own feed:
+    channel title and link are the forum's, items are only its posts."""
+    forum, thread = self._createForumThreadWithPosts(n_posts=2)
+    forum.setTitle('Per-forum feed forum')
+    self._createForumThreadWithPosts(n_posts=1)
+    doc = parseString(self._getForumFeedSection()
+                      .WebSection_viewDiscussionForumPostListAsRSS(
+                        forum=forum.getId()))
+    channel, = doc.getElementsByTagName('channel')
+    self.assertEqual('Per-forum feed forum', getSubnodeContent(channel, 'title'))
+    self.assertEqual(forum.absolute_url(), getSubnodeContent(channel, 'link'))
+    self.assertEqual(
+      sorted(x.getRelativeUrl() for x in thread.objectValues()),
+      sorted(getSubnodeContent(x, 'guid')
+             for x in doc.getElementsByTagName('item')))
+
+  def test_forum_feed_forum_rss_rejects_anything_but_a_forum_id(self):
+    """forum comes from the URL: an unknown id, an object the module would
+    acquire, or a catalog wildcard must not serve any feed."""
+    forum, _ = self._createForumThreadWithPosts(n_posts=1)
+    section = self._getForumFeedSection()
+    for value in ('not-a-forum', 'portal_skins', '%', forum.getId() + '%'):
+      self.assertRaises(NotFound,
+                        section.WebSection_viewDiscussionForumPostListAsRSS,
+                        forum=value)
+
+  def test_forum_feed_forum_rss_hides_an_unreadable_forum(self):
+    """The forum is looked up with the reader's own security."""
+    forum = self._createForum('Hidden per-forum feed forum')
+    self._hideFromNonManager(forum)
+    self._createTokenReader('forum-rss-hidden-reader')
+    self.loginByUserName('forum-rss-hidden-reader')
+    try:
+      self.assertRaises(NotFound,
+                        self._getForumFeedSection()
+                          .WebSection_viewDiscussionForumPostListAsRSS,
+                        forum=forum.getId())
+    finally:
+      self.login()
+
+  def test_forum_feed_opml_lists_the_readable_forums(self):
+    """One rss outline per forum the reader can read; a forum hidden from
+    them or not published is left out."""
+    shown = self._createForum('OPML shown forum')
+    hidden = self._createForum('OPML hidden forum')
+    self._hideFromNonManager(hidden)
+    draft = self._createForum('OPML draft forum', publish=False)
+    self._createTokenReader('opml-reader')
+    self.loginByUserName('opml-reader')
+    try:
+      outline_list = self._getOpmlOutlineList()
+    finally:
+      self.login()
+    title_list = [x.getAttribute('title') for x in outline_list]
+    self.assertNotIn(hidden.getTitle(), title_list)
+    self.assertNotIn(draft.getTitle(), title_list)
+    outline, = [x for x in outline_list
+                if x.getAttribute('title') == shown.getTitle()]
+    self.assertEqual(shown.getTitle(), outline.getAttribute('text'))
+    self.assertEqual('rss', outline.getAttribute('type'))
+    self.assertEqual('RSS', outline.getAttribute('version'))
+    self.assertEqual(
+      '%s/#/%s' % (self.portal.absolute_url(), shown.getRelativeUrl()),
+      outline.getAttribute('htmlUrl'))
+    query = parse_qs(urlparse(outline.getAttribute('xmlUrl')).query)
+    self.assertEqual([shown.getId()], query['forum'])
+
+  def test_forum_feed_opml_shares_one_access_token(self):
+    """The export mints a single token, bound to the per-forum endpoint path:
+    the query string is not part of the bound url, so every xmlUrl
+    authenticates whatever forum it names."""
+    self._createForum('OPML token forum A')
+    self._createForum('OPML token forum B')
+    token_module = self.portal.access_token_module
+    existing_token_id_list = list(token_module.objectIds())
+    self._createTokenReader('opml-token-reader')
+    self.loginByUserName('opml-token-reader')
+    try:
+      outline_list = self._getOpmlOutlineList()
+    finally:
+      self.login()
+    token, = [x for x in token_module.objectValues()
+              if x.getId() not in existing_token_id_list]
+    self.assertEqual(
+      '%s/WebSection_viewDiscussionForumPostListAsRSS'
+      % self._getForumFeedSection().absolute_url(),
+      token.getUrlString())
+    self.assertTrue(len(outline_list) >= 2)
+    for outline in outline_list:
+      xml_url = outline.getAttribute('xmlUrl')
+      self.assertTrue(xml_url.startswith(token.getUrlString() + '?'))
+      query = parse_qs(urlparse(xml_url).query)
+      self.assertEqual([token.getId()], query['access_token'])
+      self.assertEqual([token.getReference()], query['access_token_secret'])
+
+  def test_forum_feed_opml_escapes_forum_titles(self):
+    """Titles and urls are attribute values: XML metacharacters in a forum
+    title must come back intact instead of breaking the file."""
+    forum = self._createForum('R&D <forum> "quoted"')
+    self.assertIn(forum.getTitle(),
+                  [x.getAttribute('text') for x in self._getOpmlOutlineList()])
+
+  def test_forum_feed_opml_is_served_as_a_download(self):
+    self._getForumFeedSection().WebSection_viewForumFeedListAsOPML()
+    response = self.portal.REQUEST.RESPONSE
+    self.assertEqual('text/x-opml; charset=utf-8',
+                     response.getHeader('Content-Type'))
+    self.assertEqual('attachment; filename=project-forums.opml',
+                     response.getHeader('Content-Disposition'))
+
+  def test_forum_view_offers_the_opml_export(self):
+    """The export is a plain link right after the all-forums RSS button: no
+    gadget and no token on render, and a non-empty text so the non-editable
+    form_view keeps it."""
+    forum = self._createForum('OPML link forum')
+    form = self.portal.portal_skins.erp5_web_project \
+               .DiscussionForum_viewThreadProject
+    self.assertEqual(['rss_link_gadget', 'opml_export_link'],
+                     [x.getId() for x in form.get_fields_in_group('left')])
+    token_id_list = list(self.portal.access_token_module.objectIds())
+    field = forum.DiscussionForum_viewThreadProject.opml_export_link
+    self.assertEqual('HyperLinkField', field.meta_type)
+    self.assertEqual('Export all forum feeds (OPML)', field.get_value('default'))
+    self.assertEqual(
+      '%s/WebSection_viewForumFeedListAsOPML'
+      % self._getForumFeedSection().absolute_url(),
+      field.get_value('href'))
+    self.assertEqual(token_id_list,
+                     list(self.portal.access_token_module.objectIds()))
 
   def test_bug_line_without_content_shows_its_title(self):
     """Confirming a bug without comment adds an empty text/plain Bug Line;
