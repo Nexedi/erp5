@@ -89,6 +89,7 @@
                     <value>
                       <list>
                         <string>my_title</string>
+                        <string>my_start_date</string>
                         <string>my_duration</string>
                         <string>my_parent_int_index</string>
                         <string>my_source_title</string>
