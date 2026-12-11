@@ -50,6 +50,8 @@ person_module/test_pay_sheet_transaction_user
 person_module/test_pay_sheet_transaction_user/**
 portal_categories/base_amount/payroll/report
 portal_categories/base_amount/payroll/report/overtime
+portal_categories/group/nexedi
+portal_categories/group/nexedi/hq
 portal_categories/payment_mode/**
 portal_categories/region
 portal_categories/region/europe
