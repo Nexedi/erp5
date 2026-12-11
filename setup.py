@@ -15,14 +15,6 @@ long_description += open("CHANGES.erp5.util.txt").read() + "\n"
 if not os.path.exists('README.txt'):
   os.symlink('README.erp5.util.txt', 'README.txt')
 
-benchmark_install_require_list = [name+'[testbrowser]']
-
-# argparse needed for erp5.util.benchmark is only available from python >= 2.7
-import sys
-python_major_version, python_minor_version = sys.version_info[:2]
-if python_major_version == 2 and python_minor_version < 7:
-  benchmark_install_require_list.append('argparse')
-
 # Only build/install erp5.util package, otherwise other directories may
 # be considered as part of erp5.util (such as product)
 package_list = ['erp5.%s' % subpackage for subpackage in find_packages('erp5')]
@@ -54,9 +46,6 @@ setup(name=name,
       ],
       extras_require={
         'testnode': ['slapos.core', 'xml_marshaller', 'psutil >= 0.5.0', 'netaddr'],
-        'testbrowser': ['zope.testbrowser >= 5.0.0', 'z3c.etestbrowser'],
-        'benchmark': benchmark_install_require_list,
-        'benchmark-report': [name+'[benchmark]', 'matplotlib', 'numpy'],
         'zodbanalyse': ['ZODB'],
         'test': [
           'mock; python_version < "3"',
@@ -72,14 +61,6 @@ setup(name=name,
       entry_points={
         'console_scripts': [
           'testnode = erp5.util.testnode:main [testnode]',
-          'performance_tester_erp5 = '\
-            'erp5.util.benchmark.performance_tester:main [benchmark]',
-          'runScalabilityTestSuite = '\
-            'erp5.util.scalability.runScalabilityTestSuite:main',
-          'requestUrl = '\
-            'erp5.util.scalability.requestUrl:main',
-          'generate_erp5_tester_report = '\
-            'erp5.util.benchmark.report:generateReport [benchmark-report]',
         ],
       },
     )
