@@ -38,27 +38,6 @@ from Products.ERP5Type.tests.utils import FileUpload
 
 SESSION_ID = "12345678"
 LANGUAGE_LIST = ('en', 'fr', 'de', 'bg',)
-SIMULATE_PAYPAL_SERVER = """
-# this script simulate the reponse of paypal
-if not 'METHOD' in parameter_dict:
-  return {'ACK':'Failure'}
-
-# Step 1 : get a token
-if parameter_dict['METHOD'] == 'SetExpressCheckout':
-  return {'ACK':'Success',
-          'TOKEN':'FOOTOKEN'}
-
-# Step 2 : check if token is good
-if parameter_dict['METHOD'] == 'GetExpressCheckoutDetails':
-  return {'ACK':'Success',
-          'PAYERID':'THEPAYERID'}
-
-# Step 3 : pay
-if parameter_dict['METHOD'] == 'DoExpressCheckoutPayment':
-  return {'ACK':'Success',
-          'PAYERID':'THEPAYERID'}
-return {'ACK':'Failure'}
-"""
 
 
 class TestCommerce(ERP5TypeTestCase):
@@ -77,16 +56,10 @@ class TestCommerce(ERP5TypeTestCase):
   Person_getApplicableDiscountList
   SaleOrder_externalPaymentHandler
   SaleOrder_isShippingRequired
-  WebSection_checkPaypalIdentification
   WebSection_checkoutProcedure
-  WebSection_doPaypalPayment
   WebSection_viewCurrentPersonAsWeb
   WebSite_doExpressCheckoutPayment
   WebSite_getExpressCheckoutDetails
-  WebSite_getNewPaypalToken
-  WebSite_getPaypalOrderParameterDict
-  WebSite_getPaypalSecurityParameterDict
-  WebSite_getPaypalUrl
   WebSite_setupECommerceWebSite
   Product_getRelatedDescription
   Person_editPersonalInformation
@@ -697,66 +670,6 @@ class TestCommerce(ERP5TypeTestCase):
 
     self.assertEqual(currency.getShortTitle(),
                  self.website.WebSite_getShoppingCartDefaultCurrencySymbol())
-
-  def test_16_simulatePaypalPayment(self):
-    """
-      Test all the scripts related to paypal
-    """
-    # create new python script to replace the external method
-    custom_skin = self.portal.portal_skins.custom
-    method_id = 'WebSection_submitPaypalNVPRequest'
-    if method_id in custom_skin.objectIds():
-      custom_skin.manage_delObjects([method_id])
-    custom_skin.manage_addProduct['PythonScripts']\
-                   .manage_addPythonScript(id=method_id)
-
-    script = custom_skin[method_id]
-    script.ZPythonScript_edit('parameter_dict, nvp_url',
-                                                  SIMULATE_PAYPAL_SERVER)
-
-    self.portal.changeSkin('View')
-
-    #1 initialise a website
-    self.website.setProperty('ecommerce_paypal_username', 'user')
-    self.website.setProperty('ecommerce_paypal_password', 'pass')
-    self.website.setProperty('ecommerce_paypal_signature', 'signature')
-
-    #2 login and activate a cart
-    self.loginByUserName('webmaster')
-    request = self.app.REQUEST
-    request.set('session_id', SESSION_ID)
-
-    #3 add a product in the cart
-    self.createShoppingCartWithProductListAndShipping()
-
-    #4 : paypal step 1 : get a new token
-    token = self.website.cart.WebSection_getNewPaypalToken()
-    self.assertNotEqual(token, None)
-
-    #5 : paypal step 2 : go to paypal and confirm this token
-    # PayerID is normaly set in the request when paypal
-    # redirect to the instance
-    request.set('PayerID', 'THEPAYERID')
-
-    #6 : paypal step 3 : check if this token is confirmed by paypal
-    error = self.website.WebSection_checkPaypalIdentification()
-    self.assertEqual(error, None)
-    url_location = request.RESPONSE.getHeader('location')
-    self.assertIn('/checkout', url_location)
-
-    #7 : paypal step 4 : validate the payment
-    self.assertEqual(1,
-                       len(self.website.SaleOrder_getShoppingCartItemList()))
-    self.assertEqual(0, len(self.portal.sale_order_module.contentValues()))
-
-    self.website.WebSection_doPaypalPayment(token=token)
-    self.tic()
-
-    #8 check if sale order created
-    self.assertEqual(0, len(self.website.SaleOrder_getShoppingCartItemList()))
-    self.assertEqual(1, len(self.portal.sale_order_module.contentValues()))
-
-    custom_skin.manage_delObjects([method_id])
 
   def test_17_getProductListFromWebSection(self):
     """

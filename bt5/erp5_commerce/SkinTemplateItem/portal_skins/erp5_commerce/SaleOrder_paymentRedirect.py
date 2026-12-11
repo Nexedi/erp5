@@ -21,8 +21,6 @@ if field_my_payment_mode is None:
 else:
   if field_my_payment_mode.lower() == 'credit card':
     return context.getWebSectionValue().SaleOrder_viewAsWebConfirmCreditCardPayment()
-  elif field_my_payment_mode.lower() == 'paypal':
-    return context.getWebSectionValue().SaleOrder_viewAsWebConfirmPayPalPayment()
   else:
     msg = translateString("This payment mode is actually not activated, sorry: ${payment_mode}",
                           mapping=dict(payment_mode=field_my_payment_mode))
