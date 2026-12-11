@@ -58,3 +58,10 @@ class PaySheetModelSlice(DeliveryCell):
                     , PropertySheet.PaySheetModel
                     )
 
+  security.declareProtected(Permissions.AccessContentsInformation,
+      'isMovement')
+  def isMovement(self):
+    """
+    should not be considered as a movement
+    """
+    return False
