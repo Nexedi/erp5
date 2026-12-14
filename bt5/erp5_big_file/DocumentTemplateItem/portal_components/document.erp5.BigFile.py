@@ -226,7 +226,7 @@ class BigFile(File):
       RESPONSE.setHeader('Accept-Ranges', 'bytes')
       RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
       RESPONSE.setHeader('Content-Type', self.content_type)
-      RESPONSE.setHeader('Content-Length', self.getSize())
+      RESPONSE.setHeader('Content-Length', 0)
       RESPONSE.setStatus(416)
       return b''
 
