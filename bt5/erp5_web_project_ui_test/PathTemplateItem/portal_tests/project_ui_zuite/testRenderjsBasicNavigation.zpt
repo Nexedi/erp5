@@ -60,8 +60,8 @@
   <td></td>
 </tr>
 <tr>
-  <td>assertElementPresent</td>
- <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//a[text()='News' and contains(@href, '#!display') and contains(@href, 'n.page=project_access') and contains(@href, 'n.view=1')]</td>
+  <td>assertElementNotPresent</td>
+ <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//ul//a[text()='News']</td>
   <td></td>
 </tr>
 <tr>
@@ -123,7 +123,7 @@
 </tr>
 <tr>
   <td>click</td>
-  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//ul//a[text()='News']</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_project_panel.html']//dl//a[text()='News']</td>
   <td></td>
 </tr>
 <tr>
