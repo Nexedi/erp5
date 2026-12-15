@@ -62,6 +62,7 @@
         jio_key = options.jio_key,
         view = options.view,
         visible = options.visible,
+        extra_menu_list = options.extra_menu_list,
         display_workflow_list,
         context = this,
         workflow_list,
@@ -112,6 +113,9 @@
         view_list = JSON.stringify(view_list);
         action_list = JSON.stringify(action_list);
       }
+      if (extra_menu_list !== undefined) {
+        extra_menu_list = JSON.stringify(extra_menu_list);
+      }
       return context.getUrlParameter('editable')
         .push(function (editable) {
           return context.changeState({
@@ -122,7 +126,8 @@
             action_list: action_list,
             global: true,
             jio_key: jio_key,
-            editable: asBoolean(options.editable) || asBoolean(editable) || false
+            editable: asBoolean(options.editable) || asBoolean(editable) || false,
+            extra_menu_list: extra_menu_list
           });
         });
     })
@@ -164,7 +169,8 @@
           .push(function () {
             return RSVP.all([
               context.getUrlForList([
-                {command: 'display', options: {page: "project_front_page"}},
+                {command: 'display'},
+                {command: 'display', options: {page: "project_access", view: 1}},
                 {command: 'display_stored_state', options: {jio_key: "project_module"}},
                 {command: 'display_stored_state', options: {jio_key: "task_module"}},
                 {command: 'display_stored_state', options: {jio_key: "task_report_module"}},
@@ -176,7 +182,8 @@
               context.getTranslationList([
                 'Editable',
                 'Home',
-                'Projects',
+                'News',
+                'All Projects',
                 'Tasks',
                 'Task Reports',
                 'Documents',
@@ -195,6 +202,7 @@
               li_element,
               icon_and_key_list = [
                 'home', null,
+                'rss', null,
                 'th-list', null,
                 'tasks', null,
                 'sliders', null,
@@ -244,9 +252,33 @@
           modification_dict.hasOwnProperty("workflow_list") ||
           modification_dict.hasOwnProperty("action_list") ||
           modification_dict.hasOwnProperty("jio_key") ||
-          modification_dict.hasOwnProperty("view_list"))) {
+          modification_dict.hasOwnProperty("view_list") ||
+          modification_dict.hasOwnProperty("extra_menu_list"))) {
         if (this.state.view_list === undefined) {
           gadget.element.querySelector("dl").textContent = '';
+          if (this.state.extra_menu_list !== undefined) {
+            // Access page views (Projects, News), only sent by the home
+            queue
+              .push(function () {
+                return gadget.getTranslationList(['Home']);
+              })
+              .push(function (translation_list) {
+                var dl_fragment = document.createDocumentFragment(),
+                  extra_menu_list = JSON.parse(gadget.state.extra_menu_list),
+                  menu_list = extra_menu_list.map(function (menu) {
+                    return {
+                      class_name: menu.active ? 'active' : '',
+                      title: menu.title
+                    };
+                  }),
+                  href_list = extra_menu_list.map(function (menu) {
+                    return menu.href;
+                  });
+                appendDt(dl_fragment, translation_list[0], 'home',
+                         menu_list, href_list, 0);
+                gadget.element.querySelector("dl").appendChild(dl_fragment);
+              });
+          }
         } else {
           queue
             .push(function () {
