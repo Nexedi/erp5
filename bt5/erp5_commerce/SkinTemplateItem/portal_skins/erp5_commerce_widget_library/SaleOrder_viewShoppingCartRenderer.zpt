@@ -113,13 +113,6 @@
          </td>
       </tr>
   </table>
-  <tal:block tal:condition="python: here.REQUEST.get('token') is not None">
-  <div style="float:right;">
-    <a tal:attributes="href python: '%s/checkout/%s?token=%s' % (here.getWebSiteValue().absolute_url(), 'WebSection_doPaypalPayment', here.REQUEST.get('token'))">
-      <img src="https://www.paypal.com/en_US/i/btn/btn_buynowCC_LG.gif" style="border:none;" alt="PayPal - The safer, easier way to pay online!">
-    </a><br />
-  </div>
-  </tal:block>
   <tal:block tal:condition="python: here.SaleOrder_getSelectedShippingResource() is not None"
              tal:define="tax_info here/Person_getApplicableTaxList">
     <p tal:condition="python: tax_info is not None">
