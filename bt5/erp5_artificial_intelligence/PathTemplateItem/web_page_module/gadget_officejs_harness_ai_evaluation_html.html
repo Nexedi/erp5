@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>OfficeJS Harness AI Evaluation Page</title>
+
+    <script src="rsvp.js"></script>
+    <script src="renderjs.js"></script>
+    <script src="domsugar.js"></script>
+
+    <link rel="stylesheet" type="text/css" href="gadget_officejs_harness_ai_evaluation.css">
+
+    <script src="gadget_erp5_page_ojs_harness_ai_evaluation.js"></script>
+  </head>
+
+  <body>
+    <section class="ui-content-header-plain">
+      <h3 class="ui-content-title ui-body-c">
+        <span class="ui-icon ui-icon-custom ui-icon-check-square-o">&nbsp;</span>
+        Harness AI Evaluation
+      </h3>
+    </section>
+
+    <div class="eval-section eval-controls">
+      <label>Repeat <input type="number" name="repeat" min="1" max="10" value="1"></label>
+      <button type="button" name="run">Run selected cases</button>
+      <button type="button" name="stop" disabled>Stop</button>
+    </div>
+
+    <div class="eval-section">
+      <table class="eval-table eval-case-table">
+        <thead>
+          <tr><th><input type="checkbox" name="select_all" checked></th><th>Case</th><th>Title</th><th>Checks</th><th>Status</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="eval-section eval-controls">
+      <label>Run <select name="run_id"></select></label>
+      <label>Baseline <select name="baseline_id"></select></label>
+    </div>
+    <div class="eval-section eval-summary"></div>
+    <div class="eval-section">
+      <table class="eval-table eval-result-table">
+        <thead>
+          <tr>
+            <th>Case</th><th>Pass</th><th>LLM calls</th><th>Tokens</th><th>Tool calls</th>
+            <th>Tool errors</th><th>Repeats blocked</th><th>Retries</th><th>Duration</th><th>Failed checks</th><th>Tasks</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="eval-task"
+         data-gadget-url="gadget_officejs_harness_ai_evaluator.html"
+         data-gadget-scope="evaluator"
+         data-gadget-sandbox="public">
+    </div>
+  </body>
+</html>
