@@ -1031,16 +1031,39 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertTrue(redirect_url.startswith(
       '%s/view' % bug_line.absolute_url()), redirect_url)
 
-  def test_bug_transition_in_the_app_redirects_to_its_new_bug_line(self):
-    """The app hateoas section sets configuration_redirect_to_new_bug_line, so
-    bug_workflow makes Workflow_statusModify land on the new Bug Line."""
-    bug_id = self.portal.bug_module.newContent(portal_type='Bug').getId()
-    hateoas = self.portal.web_site_module.project_management.hateoas
-    bug = hateoas.bug_module[bug_id]
-    self.portal.portal_workflow.doActionFor(bug, 'confirm_action', send_event=1)
+  def test_bug_workflow_dialog_posts_to_its_script(self):
+    form = self.portal.portal_skins.erp5_web_project.Bug_viewWorkflowActionProjectDialog
+    self.assertEqual('Bug_statusModifyProject', form.action)
+    self.assertEqual(['your_comment', 'your_workflow_action', 'your_send_event'],
+                     [field.getId() for field in form.get_fields()])
+
+  def test_bug_transition_redirects_to_the_new_bug_line(self):
+    """The bug messages list bug lines from the catalog, so a transition from
+    the app dialog lands on the bug line it creates."""
+    bug = self.portal.bug_module.newContent(portal_type='Bug')
+    request = self.portal.REQUEST
+    request.set('field_your_comment', 'Transition comment')
+    request.set('field_your_workflow_action', 'confirm_action')
+    redirect_url = bug.Bug_statusModifyProject(
+      form_id='Bug_viewProject',
+      dialog_id='Bug_viewWorkflowActionProjectDialog')
+    self.assertEqual('confirmed', bug.getSimulationState())
     bug_line, = bug.contentValues(portal_type='Bug Line')
-    self.assertEqual(bug_line.getRelativeUrl(),
-                     self.portal.REQUEST.get('redirect_document_path'))
+    self.assertEqual('Transition comment', bug_line.getTextContent())
+    self.assertTrue(redirect_url.startswith(
+      '%s/view' % bug_line.absolute_url()), redirect_url)
+
+  def test_filter_project_actions_opens_bug_transitions_in_the_app_dialog(self):
+    bug_url = self.portal.bug_module.newContent(portal_type='Bug').absolute_url()
+    other_url = '%s/Base_viewWorkflowActionDialog?workflow_action=other' % bug_url
+    result = self.portal.Base_filterProjectActions(actions={'workflow': [
+      {'id': 'confirm_action',
+       'url': '%s/Bug_viewWorkflowActionDialog?workflow_action=confirm_action' % bug_url},
+      {'id': 'other', 'url': other_url}]})
+    self.assertEqual(
+      ['%s/Bug_viewWorkflowActionProjectDialog?workflow_action=confirm_action' % bug_url,
+       other_url],
+      [action['url'] for action in result['workflow']])
 
   def test_filter_project_actions_replaces_forge_send_bug_line(self):
     other_action = {'id': 'other'}
@@ -1075,14 +1098,20 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       document = self.portal.getDefaultModule(portal_type).newContent(
         portal_type=portal_type)
       self.portal.REQUEST.form['relative_url'] = document.getRelativeUrl()
-      actions = {'workflow': [{'id': 'release_action'}]}
+      actions = {'workflow': [{
+        'id': 'release_action',
+        'url': '%s/Base_viewWorkflowActionDialog?workflow_action=release_action'
+               % document.absolute_url()}]}
       result = self.portal.Base_filterProjectActions(actions=actions)
       self.assertNotIn('workflow', result, portal_type)
 
   def test_filter_project_actions_keeps_workflow_on_other_documents(self):
     bug = self.portal.bug_module.newContent(portal_type='Bug')
     self.portal.REQUEST.form['relative_url'] = bug.getRelativeUrl()
-    workflow_action_list = [{'id': 'open_action'}]
+    workflow_action_list = [{
+      'id': 'delete_action',
+      'url': '%s/Base_viewWorkflowActionDialog?workflow_action=delete_action'
+             % bug.absolute_url()}]
     result = self.portal.Base_filterProjectActions(
       actions={'workflow': workflow_action_list})
     self.assertEqual(workflow_action_list, result['workflow'])
@@ -1132,7 +1161,10 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
 
   def test_filter_project_actions_keeps_workflow_without_relative_url(self):
     self.assertNotIn('relative_url', self.portal.REQUEST.form)
-    workflow_action_list = [{'id': 'release_action'}]
+    workflow_action_list = [{
+      'id': 'release_action',
+      'url': '%s/Base_viewWorkflowActionDialog?workflow_action=release_action'
+             % self.portal.absolute_url()}]
     result = self.portal.Base_filterProjectActions(
       actions={'workflow': workflow_action_list})
     self.assertEqual(workflow_action_list, result['workflow'])
