@@ -366,7 +366,9 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     field = forum.DiscussionForum_viewThreadProject.rss_link_gadget
     self.assertEqual(
       [('jio_key', self._getForumFeedSection().getRelativeUrl()),
-       ('url_script', 'WebSection_getForumFeedRssAccessUrlAsJSON')],
+       ('url_script', 'WebSection_getForumFeedRssAccessUrlAsJSON'),
+       ('opml_url', '%s/WebSection_viewForumFeedListAsOPML'
+                    % self._getForumFeedSection().absolute_url())],
       field.get_value('renderjs_extra'))
     self.assertEqual(token_id_list,
                      list(self.portal.access_token_module.objectIds()))
@@ -701,24 +703,26 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
                      response.getHeader('Content-Disposition'))
 
   def test_forum_view_offers_the_opml_export(self):
-    """The export is a plain link right after the all-forums RSS button: no
-    gadget and no token on render, and a non-empty text so the non-editable
-    form_view keeps it."""
+    """The export is a download link drawn by the all-forums RSS gadget, only
+    on the forum page: the field hands the gadget the OPML url, and rendering
+    it creates no token."""
     forum = self._createForum('OPML link forum')
     form = self.portal.portal_skins.erp5_web_project \
                .DiscussionForum_viewThreadProject
-    self.assertEqual(['rss_link_gadget', 'opml_export_link'],
+    self.assertEqual(['rss_link_gadget'],
                      [x.getId() for x in form.get_fields_in_group('left')])
     token_id_list = list(self.portal.access_token_module.objectIds())
-    field = forum.DiscussionForum_viewThreadProject.opml_export_link
-    self.assertEqual('HyperLinkField', field.meta_type)
-    self.assertEqual('Export all forum feeds (OPML)', field.get_value('default'))
-    self.assertEqual(
-      '%s/WebSection_viewForumFeedListAsOPML'
-      % self._getForumFeedSection().absolute_url(),
-      field.get_value('href'))
+    field = forum.DiscussionForum_viewThreadProject.rss_link_gadget
+    self.assertIn(
+      ('opml_url', '%s/WebSection_viewForumFeedListAsOPML'
+                   % self._getForumFeedSection().absolute_url()),
+      field.get_value('renderjs_extra'))
     self.assertEqual(token_id_list,
                      list(self.portal.access_token_module.objectIds()))
+    section_field = self._getForumFeedSection() \
+                        .WebSection_viewForumFeedProject.rss_link_gadget
+    self.assertNotIn('opml_url',
+                     dict(section_field.get_value('renderjs_extra')))
 
   def test_bug_line_without_content_shows_its_title(self):
     """Confirming a bug without comment adds an empty text/plain Bug Line;
