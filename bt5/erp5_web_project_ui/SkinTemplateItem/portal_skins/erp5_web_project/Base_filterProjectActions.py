@@ -5,7 +5,7 @@ BUG_WORKFLOW_DIALOG = 'Bug_viewWorkflowActionDialog'
 def toProjectWorkflowDialog(action):
   if not urlparse(action['url']).path.endswith('/' + BUG_WORKFLOW_DIALOG):
     return action
-  action = action.copy()
+  action = dict(action)
   action['url'] = action['url'].replace('/%s?' % BUG_WORKFLOW_DIALOG,
                                         '/Bug_viewWorkflowActionProjectDialog?')
   return action
