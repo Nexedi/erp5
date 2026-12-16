@@ -84,6 +84,15 @@ for line in line_list:
       # ERP5 does not generate url in guid by default
       rss_item_string += ('\t\t\t<%s isPermaLink="false">%s</%s>\n' % (key,value or '',key))
       continue
+    elif key == 'category' and isinstance(value, dict):
+      # category can be a dict {'category': value, 'domain': domain}
+      domain = value.get('domain')
+      category = html_quote(value.get('category') or '')
+      if domain:
+        rss_item_string += ('\t\t\t<%s domain="%s">%s</%s>\n' % (key, html_quote(domain), category, key))
+      else:
+        rss_item_string += ('\t\t\t<%s>%s</%s>\n' % (key, category, key))
+      continue
     rss_item_string += ('\t\t\t<%s>%s</%s>\n' % (key,value or '',key))
 
   # if required fields not present in listbox columns as label we
