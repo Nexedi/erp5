@@ -48,11 +48,7 @@
               erp5_action: view.erp5_action
             };
           });
-          return gadget.changeState({
-            view_title: (action_list[options.view] || {}).title
-          });
-        })
-        .push(function () {
+          gadget.state.view_title = (action_list[options.view] || {}).title;
           return gadget.getDeclaredGadget('access');
         })
         .push(function (access_gadget) {
