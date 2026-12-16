@@ -47,18 +47,20 @@ allowed_field_list = ('title', 'description', 'link', 'author',
                       'category', 'comments', 'guid', 'pubdate',
                       'thumbnail', )
 
-# figure out which column is which, by using column titles
-rss_column_mapping = {}
+# figure out which column is which, by using column titles.
+# A list is used (not a dict), so many columns can share the same title
+# (ie: many category) and they are all rendered in the listbox order.
+rss_column_list = []
 
 for index, column_item in enumerate(label_list):
   column_header = column_item[1]
   if column_header.lower() in allowed_field_list:
-    rss_column_mapping[column_header.lower()] = index
+    rss_column_list.append((column_header.lower(), index))
 
 for line in line_list:
-  rss_item_dict = {}
+  rss_item_list = []
   column_item_list = line.getValueList()
-  for header, index in rss_column_mapping.items():
+  for header, index in rss_column_list:
     value_tuple = column_item_list[index]
     # the [0] is a raw value, the [1] is rendered; we want strings rendered (as unicode),
     # but other stuff (like int or DateTime) we want as they are
@@ -69,10 +71,10 @@ for line in line_list:
     if hasattr(value, 'rfc822'):
       # format dates
       value = value.rfc822()
-    rss_item_dict[header] = value
+    rss_item_list.append((header, value))
   # build xml from dict (we have to do it here because we need to manipulate tag names
   rss_item_string = ''
-  for key, value in six.iteritems(rss_item_dict):
+  for key, value in rss_item_list:
     if key == 'pubdate':
       # pubDate should be returned unconditionally as 'pubDate'
       key = 'pubDate'
@@ -98,7 +100,7 @@ for line in line_list:
   # if required fields not present in listbox columns as label we
   # added theirs appropriate xml dynamically
   for required_field in required_field_list:
-    if required_field not in rss_item_dict:
+    if required_field not in [header for header, _ in rss_item_list]:
       field_data = ''
       if required_field == 'title':
         if hasattr(line.getBrain(), 'Title'):
