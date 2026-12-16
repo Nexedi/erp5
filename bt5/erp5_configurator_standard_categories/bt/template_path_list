@@ -565,10 +565,13 @@ portal_categories/quantity_unit/time
 portal_categories/quantity_unit/time/day
 portal_categories/quantity_unit/time/hour
 portal_categories/quantity_unit/time/min
+portal_categories/quantity_unit/time/month
 portal_categories/quantity_unit/time/second
 portal_categories/quantity_unit/time/week
+portal_categories/quantity_unit/time/year
 portal_categories/quantity_unit/unit
 portal_categories/quantity_unit/unit/piece
+portal_categories/quantity_unit/unit/unit
 portal_categories/quantity_unit/volume
 portal_categories/quantity_unit/volume/cubic_meter
 portal_categories/quantity_unit/volume/litre
