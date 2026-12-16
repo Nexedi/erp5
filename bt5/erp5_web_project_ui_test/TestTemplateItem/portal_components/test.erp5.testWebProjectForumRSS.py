@@ -1065,6 +1065,17 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
        other_url],
       [action['url'] for action in result['workflow']])
 
+  def test_filter_project_actions_opens_real_bug_transitions_in_the_app_dialog(self):
+    """Workflow actions are ActionInfo objects, not dicts: the filter rewrites
+    them from restricted Python."""
+    bug = self.portal.bug_module.newContent(portal_type='Bug')
+    result = self.portal.Base_filterProjectActions(
+      actions=self.portal.portal_actions.listFilteredActionsFor(bug))
+    self.assertIn(
+      '%s/Bug_viewWorkflowActionProjectDialog?workflow_action=confirm_action'
+      % bug.absolute_url(),
+      [action['url'] for action in result['workflow']])
+
   def test_filter_project_actions_replaces_forge_send_bug_line(self):
     other_action = {'id': 'other'}
     result = self.portal.Base_filterProjectActions(actions={
