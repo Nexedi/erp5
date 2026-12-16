@@ -83,7 +83,6 @@
                     <value>
                       <list>
                         <string>rss_link_gadget</string>
-                        <string>opml_export_link</string>
                       </list>
                     </value>
                 </item>
