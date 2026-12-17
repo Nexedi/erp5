@@ -60,7 +60,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
   """
     Test Inventory API
   """
-  run_all_test = 1
   packing_list_portal_type = 'Sale Packing List'
   packing_list_line_portal_type = packing_list_portal_type + ' Line'
   item_portal_type = "Apparel Fabric Item"
@@ -2582,11 +2581,10 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
       resource_uid=second_resource_value.getUid(),
       at_date=at_date)
 
-  def test_01_getInventory(self, quiet=0, run=run_all_test):
+  def test_01_getInventory(self):
     """
       Test the getInventory methods
     """
-    if not run: return
     sequence_list = SequenceList()
 
     get_inventory_test_sequence= 'stepTestInventoryListBrainGetQuantity \
@@ -2627,11 +2625,10 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.play(self)
 
 
-  def test_02_InventoryModule(self, quiet=0, run=run_all_test):
+  def test_02_InventoryModule(self):
     """
       Test the InventoryModule behavior
     """
-    if not run: return
     sequence_list = SequenceList()
 
     sequence_string = 'stepCreateOrganisationsForModule \
@@ -2657,11 +2654,10 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
 
     sequence_list.play(self)
 
-  def test_03_InventoryModuleWithVariation(self, quiet=0, run=run_all_test):
+  def test_03_InventoryModuleWithVariation(self):
     """
       Test the InventoryModule behavior
     """
-    if not run: return
     sequence_list = SequenceList()
 
     sequence_string = 'stepCreateOrganisationsForModule \
@@ -2682,12 +2678,11 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
 
     sequence_list.play(self)
 
-  def test_04_InventoryModuleWithVariationAndMultiQuantityUnit(self, quiet=0, run=run_all_test):
+  def test_04_InventoryModuleWithVariationAndMultiQuantityUnit(self):
     """
       Test InventoryModule behavior with product which has
       variation and multiple quantity units.
     """
-    if not run: return
     sequence_list = SequenceList()
 
     sequence_string = 'stepCreateOrganisationsForModule \
@@ -2707,7 +2702,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.addSequenceString(sequence_string)
     sequence_list.play(self)
 
-  def test_05_CancelInventoryAfterDelivered(self, quiet=0, run=run_all_test):
+  def test_05_CancelInventoryAfterDelivered(self):
     """
       Make sure that changing workflow state after delivered changes
       records in stock table.
@@ -2754,11 +2749,10 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
         resource_uid=product.getUid()),
       0)
 
-  def test_06_FullInventory(self, quiet=0, run=run_all_test):
+  def test_06_FullInventory(self):
     """
       Test the full inventory behavior
     """
-    if not run: return
     sequence_list = SequenceList()
 
     sequence_string = 'stepCreateOrganisationsForModule \
@@ -2779,11 +2773,10 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
 
     sequence_list.play(self)
 
-  def test_07_FullVariatedInventory(self, quiet=0, run=run_all_test):
+  def test_07_FullVariatedInventory(self):
     """
       Test the full inventory behavior with variated resource
     """
-    if not run: return
     sequence_list = SequenceList()
 
     sequence_string = 'stepCreateOrganisationsForModule \
@@ -2804,12 +2797,11 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
 
     sequence_list.play(self)
 
-  def test_08_PartialInventoryMultipleResource(self, quiet=0, run=run_all_test):
+  def test_08_PartialInventoryMultipleResource(self):
     """
       Test behaviour of partial inventory with multiple resource
       defining inventory of resource B must not modify inventory of resource A
     """
-    if not run: return
     sequence_list = SequenceList()
 
     sequence_string = 'stepCreateOrganisationsForModule \
@@ -2830,8 +2822,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
 
     sequence_list.play(self)
 
-  def test_09_FullInventoryWithResourceCategory(self, quiet=0, run=run_all_test):
-    if not run: return
+  def test_09_FullInventoryWithResourceCategory(self):
     sequence_list = SequenceList()
 
     sequence_string = 'CreateOrganisationsForModule \
@@ -2845,8 +2836,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.addSequenceString(sequence_string)
     sequence_list.play(self)
 
-  def test_09_FullInventoryWithSectionCategory(self, quiet=0, run=run_all_test):
-    if not run: return
+  def test_09_FullInventoryWithSectionCategory(self):
     sequence_list = SequenceList()
     sequence_string = 'CreateOrganisationsForModule \
                        SetUpInventoryIndexingByNodeAndSection \
@@ -2863,8 +2853,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.addSequenceString(sequence_string)
     sequence_list.play(self)
 
-  def test_09_FullInventoryWithNodeCategory(self, quiet=0, run=run_all_test):
-    if not run: return
+  def test_09_FullInventoryWithNodeCategory(self):
     sequence_list = SequenceList()
     sequence_string = 'CreateOrganisationsForModule \
                        SetUpInventoryIndexingByNodeAndSection \
@@ -2881,7 +2870,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.addSequenceString(sequence_string)
     sequence_list.play(self)
 
-  def test_10_MultipleSectionAndFullInventory(self, quiet=0, run=run_all_test):
+  def test_10_MultipleSectionAndFullInventory(self):
     """Make sure that getInventory works in the situation which
     two sections use the same node and one section has full inventory for
     the node.
@@ -2896,7 +2885,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     getInventory(section_A_uid) should return 102 (not 103)
     getInventory(section_B_uid) should return 7 (not 100)
     """
-    if not run: return
     sequence_list = SequenceList()
     sequence_string = 'CreateOrganisationsForModule \
                        SetUpInventoryIndexingByNodeAndSection \
@@ -2915,7 +2903,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
 
   # Note: This inventory reindex function is not implemented yet
   @expectedFailure
-  def test_11_FullInventoryAddOldMovement(self, quiet=0, run=run_all_test):
+  def test_11_FullInventoryAddOldMovement(self):
     """
     Make sure the following case:
 
@@ -2932,7 +2920,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     getInventory() should return 100
     getMovementHistory() should return 100 ([-100, 100, 100])
     """
-    if not run: return
 
     self.full_inventory_start_date_1 = '2013/03/15 00:00:00 GMT+9'
     self.start_date_1 = '2013/02/10 00:00:00 GMT+9'
@@ -2959,7 +2946,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.play(self)
 
 
-  def test_12_UseBothFullAndPartialInventory(self, quiet=0, run=run_all_test):
+  def test_12_UseBothFullAndPartialInventory(self):
     """
     Make sure a case Using both Full and Partial Inventories:
 
@@ -2973,7 +2960,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     getInventory(resource=X) should return 3
     getInventory(resource=X, optimisation__=False) should return 3
     """
-    if not run: return
 
     self.inventory_start_date_1 = '2013/01/10 00:00:00 GMT+9'
     self.full_inventory_start_date_1 = '2013/01/10 00:00:00 GMT+9'
@@ -2999,8 +2985,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.play(self)
 
 
-  def test_13_FullInventoryMultipleNodeAndResource(
-        self, quiet=0, run=run_all_test):
+  def test_13_FullInventoryMultipleNodeAndResource(self):
     """
      Test a case that is using full inventory with multiple nodes and resources.
 
@@ -3015,7 +3000,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
      getInventory(section=A, node=C, resource=Y) should return 100
      getInventory(section=A, node=C, resource=X) should return 0
     """
-    if not run: return
 
     self.start_date_1 = '2013/03/10 00:00:00 GMT+9'
     self.resource_1 = 'resource'
@@ -3048,7 +3032,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.play(self)
 
 
-  def test_14_FullInventoryCollision(self, quiet=0, run=run_all_test):
+  def test_14_FullInventoryCollision(self):
     """
      Make sure a case when Full Inventory collide with other documents.
 
@@ -3172,7 +3156,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
      In other words, this behavior is UNDEFINED, like x/0 in arithmetics.
      Thus appropriate constraints MUST reject those full inventory inputs.
     """
-    if not run: return
 
     # case A and B are tested in other tests
 
@@ -3249,7 +3232,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.addSequenceString(sequence_string)
     sequence_list.play(self)
 
-  def test_15_FullInventoryCanCreatesManyVirtualCompensationMovement(self, quiet=0, run=run_all_test):
+  def test_15_FullInventoryCanCreatesManyVirtualCompensationMovement(self):
     organisation = self.portal.organisation_module.newContent(portal_type='Organisation')
     resource_value_list = []
     for _ in range(2000):
@@ -3314,8 +3297,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                              for movement in full_inventory_2.getMovementList()]))
 
   @expectedFailure
-  def test_16_CorruptedInventoryCacheAndFullInventory(
-        self, quiet=0, run=run_all_test):
+  def test_16_CorruptedInventoryCacheAndFullInventory(self):
     """
     XXX-Tatuya: Do we really need to support this case?
 
@@ -3352,7 +3334,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     getInventory(resource=X, to_date=2013/02/10) should return 100
     getInventory(resource=Y, to_date=2013/02/10) should return 100
     """
-    if not run: return
     self.two_resource_full_inventory1_start_date = '2013/01/01 00:00:00 GMT+9'
     self.two_resource_full_inventory1_inventory_1 = 100
     self.two_resource_full_inventory1_inventory_2 = 100
@@ -3377,8 +3358,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.addSequenceString(sequence_string)
     sequence_list.play(self)
 
-  def test_17_FullInventoryUpdateWithValidDateOrder(
-        self, quiet=0, run=run_all_test):
+  def test_17_FullInventoryUpdateWithValidDateOrder(self):
     """
     Confirm Full inventory update with a valid start_date order
 
@@ -3394,7 +3374,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     getInventory(resource=X, to_date=2013/02/15) should return 100
     getInventory(resource=Y, to_date=2013/02/15) should return 0
     """
-    if not run: return
 
     self.two_resource_full_inventory1_start_date = '2013/02/01 00:00:00 GMT+9'
     self.two_resource_full_inventory1_inventory_1 = 15
@@ -3418,8 +3397,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     sequence_list.addSequenceString(sequence_string)
     sequence_list.play(self)
 
-  def test_18_InventoryDocumentAndInventoryCache(
-        self, quiet=0, run=run_all_test):
+  def test_18_InventoryDocumentAndInventoryCache(self):
     """
     Check that inventory caches that are older than inventory stock movements
     are cleared.
@@ -3442,7 +3420,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     4) getInventory(section=A, node=B, resource=Y, at_date=2013/06/11 02:00)
        => should return 50
     """
-    if not run: return
 
     self.two_resource_full_inventory1_start_date = '2013/05/01 00:00:00 GMT+9'
     self.two_resource_full_inventory1_inventory_1 = 15
@@ -3620,7 +3597,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                            section_uid=other_section_value.getUid(),
                            node_uid=other_node_value.getUid(),
                            resource_uid=third_resource_value.getUid())
-  def test_19_InventoryMultipleOwner(self, quiet = 0, run=run_all_test):
+  def test_19_InventoryMultipleOwner(self):
     """
      Test multiple owner with multiple node resource.
      The case:
@@ -3635,7 +3612,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
      getInventory(section=A, node=D, resource=Y) should return 50
      getInventory(section=B, node=D, resource=Z) should return 30
     """
-    if not run: return
 
     sequence_list = SequenceList()
     sequence_string = 'CreateOrganisationsForModule \
@@ -4066,7 +4042,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
       resource_uid=resource_value.getUid())
 
 
-  def test_20_InventoryWhenCancelPackingList(self, quite=0, run=run_all_test):
+  def test_20_InventoryWhenCancelPackingList(self):
     """
     initial 2013/02/10 00:00:00 GMT+9:
     A warehouse X, has product: Notvariated 100
@@ -4111,7 +4087,6 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
     PPL 3: B warehouse Y ----> C warehouse X, quantity: 10
 
     """
-    if not run: return
     sequence_list = SequenceList()
     sequence_string = 'CreateOrganisationsForModule \
                        CreateOneMoreSection \
