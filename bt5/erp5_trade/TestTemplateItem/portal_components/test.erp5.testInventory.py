@@ -2624,7 +2624,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        ' + get_inventory_test_sequence
     sequence_list.addSequenceString(sequence_string)
 
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
 
   def test_02_InventoryModule(self, quiet=0, run=run_all_test):
@@ -2655,7 +2655,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        '
     sequence_list.addSequenceString(sequence_string)
 
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_03_InventoryModuleWithVariation(self, quiet=0, run=run_all_test):
     """
@@ -2680,7 +2680,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        '
     sequence_list.addSequenceString(sequence_string)
 
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_04_InventoryModuleWithVariationAndMultiQuantityUnit(self, quiet=0, run=run_all_test):
     """
@@ -2705,7 +2705,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        stepTestVariatedInventoryNonDefaultQuantityUnitAfterInventory \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_05_CancelInventoryAfterDelivered(self, quiet=0, run=run_all_test):
     """
@@ -2802,7 +2802,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        '
     sequence_list.addSequenceString(sequence_string)
 
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_08_PartialInventoryMultipleResource(self, quiet=0, run=run_all_test):
     """
@@ -2828,7 +2828,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        '
     sequence_list.addSequenceString(sequence_string)
 
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_09_FullInventoryWithResourceCategory(self, quiet=0, run=run_all_test):
     if not run: return
@@ -2843,7 +2843,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        TestFullInventoryWithResourceCategory \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_09_FullInventoryWithSectionCategory(self, quiet=0, run=run_all_test):
     if not run: return
@@ -2861,7 +2861,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        TestFullInventoryWithSectionCategory \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_09_FullInventoryWithNodeCategory(self, quiet=0, run=run_all_test):
     if not run: return
@@ -2879,7 +2879,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        TestFullInventoryWithNodeCategory \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_10_MultipleSectionAndFullInventory(self, quiet=0, run=run_all_test):
     """Make sure that getInventory works in the situation which
@@ -2911,7 +2911,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        CheckMultipleSectionAndFullInventory \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   # Note: This inventory reindex function is not implemented yet
   @expectedFailure
@@ -2956,7 +2956,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        CheckFullInventoryAddOldMovement \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
 
   def test_12_UseBothFullAndPartialInventory(self, quiet=0, run=run_all_test):
@@ -2996,7 +2996,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        CheckUseBothFullAndPartialInventory \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
 
   def test_13_FullInventoryMultipleNodeAndResource(
@@ -3045,7 +3045,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        TestFullInventoryMultipleNodeAndResource \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
 
   def test_14_FullInventoryCollision(self, quiet=0, run=run_all_test):
@@ -3201,7 +3201,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        TestInventoryCollisionByMovements \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
     # case D [collision by full inventory]
     self.start_date_1 = '2013/03/20 00:00:00 GMT+9'
@@ -3247,7 +3247,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        TestFullInventoryCollideWithEachOther \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_15_FullInventoryCanCreatesManyVirtualCompensationMovement(self, quiet=0, run=run_all_test):
     organisation = self.portal.organisation_module.newContent(portal_type='Organisation')
@@ -3375,7 +3375,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        CheckCorruptedCacheHasFixedByReindex \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_17_FullInventoryUpdateWithValidDateOrder(
         self, quiet=0, run=run_all_test):
@@ -3416,7 +3416,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        CheckFullInventoryUpdateWithValidDateOrder \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def test_18_InventoryDocumentAndInventoryCache(
         self, quiet=0, run=run_all_test):
@@ -3462,7 +3462,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        CheckInventoryCacheIsClearedAfterAddingInventory \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
 
   def stepCreateNotVariatedThirdResource(self,sequence=None,
@@ -3662,7 +3662,7 @@ class TestInventory(TestOrderMixin, ERP5TypeTestCase):
                        TestMultipleOwnerNode \
                        '
     sequence_list.addSequenceString(sequence_string)
-    sequence_list.play(self)
+    sequence_list.play(self, quiet=quiet)
 
   def stepInitialAWarehouseX(self, sequence=None, sequence_list=None, **kw):
     #sale packing list
