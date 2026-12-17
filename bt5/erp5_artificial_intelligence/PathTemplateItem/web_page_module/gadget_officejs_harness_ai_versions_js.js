@@ -52,14 +52,14 @@
               options: {page: setting_list[1] || "ojs_configurator", auto_repair: true}
             });
           }
-          return gadget.updateHeader({page_title: "Harness Versions"})
-            .push(function () {
-              domsugar(gadget.element.querySelector("select[name='file']"),
-                [""].concat(getVersionFileList(/\.(html|js)$/)).map(function (file) {
-                  return domsugar("option", {value: file, text: file});
-                }));
-              return gadget.loadVersionList();
-            });
+          domsugar(gadget.element.querySelector("select[name='file']"),
+            [""].concat(getVersionFileList(/\.(html|js)$/)).map(function (file) {
+              return domsugar("option", {value: file, text: file});
+            }));
+          return RSVP.all([
+            gadget.updateHeader({page_title: "Harness Versions"}),
+            gadget.loadVersionList()
+          ]);
         });
     })
 

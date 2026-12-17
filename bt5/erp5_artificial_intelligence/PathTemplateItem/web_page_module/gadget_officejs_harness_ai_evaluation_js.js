@@ -242,16 +242,16 @@
               options: {page: setting_list[1] || "ojs_configurator", auto_repair: true}
             });
           }
-          return gadget.updateHeader({page_title: "Evaluation"})
-            .push(function () {
-              return gadget.getDeclaredGadget("evaluator");
-            })
-            .push(function (evaluator) {
-              gadget.evaluator = evaluator;
-              return gadget.loadCaseList();
-            })
-            .push(function () {
-              return gadget.loadVersionList();
+          return new RSVP.Queue(RSVP.all([
+            gadget.updateHeader({page_title: "Evaluation"}),
+            gadget.getDeclaredGadget("evaluator")
+          ]))
+            .push(function (result_list) {
+              gadget.evaluator = result_list[1];
+              return RSVP.all([
+                gadget.loadCaseList(),
+                gadget.loadVersionList()
+              ]);
             })
             .push(function () {
               return gadget.loadRunList("");

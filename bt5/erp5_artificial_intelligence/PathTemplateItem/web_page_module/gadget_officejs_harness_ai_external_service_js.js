@@ -18,24 +18,25 @@
     .declareMethod("render", function () {
       var gadget = this;
 
-      return gadget.getSettingList(["proxy_server_url", "mcp_server_list", "mcp_oauth_token_map"])
-        .push(function (setting_list) {
-          return gadget.getUrlFor({command: "display"})
-            .push(function (url) {
-              return gadget.updateHeader({
-                page_title: "External Service",
-                back_url: url,
-                panel_action: false,
-                submit_action: true
-              });
+      return new RSVP.Queue(RSVP.all([
+        gadget.getSettingList(["proxy_server_url", "mcp_server_list", "mcp_oauth_token_map"]),
+        gadget.getUrlFor({command: "display"})
+      ]))
+        .push(function (result_list) {
+          var setting_list = result_list[0];
+          return RSVP.all([
+            gadget.updateHeader({
+              page_title: "External Service",
+              back_url: result_list[1],
+              panel_action: false,
+              submit_action: true
+            }),
+            gadget.changeState({
+              'proxy_server_url': setting_list[0],
+              'mcp_server_list': setting_list[1],
+              'mcp_oauth_token_map': JSON.parse(setting_list[2] || '{}')
             })
-            .push(function () {
-              return gadget.changeState({
-                'proxy_server_url': setting_list[0],
-                'mcp_server_list': setting_list[1],
-                'mcp_oauth_token_map': JSON.parse(setting_list[2] || '{}')
-              });
-            });
+          ]);
         });
     }, {mutex: 'render'})
     .onStateChange(function (modification_dict) {
@@ -146,10 +147,7 @@
 
     .declareJob('renderView', function () {
       var gadget = this;
-      return new RSVP.Queue()
-        .push(function () {
-          return window.ChatMCPOAuth.resumeIfPending();
-        })
+      return new RSVP.Queue(window.ChatMCPOAuth.resumeIfPending())
         .push(function (resumed) {
           if (!resumed) {
             return null;
@@ -172,59 +170,59 @@
           return gadget.getDeclaredGadget('form_view');
         })
         .push(function (form_gadget) {
-          return form_gadget.render({
-            erp5_document: {"_embedded": {"_view": {
-              "my_server_url": {
-                "description": "Optional. A local forwarder used to reach " +
-                  "Base URL instead of calling it directly from the browser - avoids CORS/direct-" +
-                  "access requirements and is needed for streaming to work across most providers. " +
-                  "The forwarder's own origin must already be allowed by this app's Content-" +
-                  "Security-Policy connect-src, same constraint Base URL (in Setting) is already " +
-                  "subject to - otherwise the browser blocks the request. Leave empty to call Base " +
-                  "URL directly.",
-                "title": "Proxy Server URL",
-                "default": gadget.state.proxy_server_url,
-                "css_class": "",
-                "required": 0,
-                "editable": 1,
-                "key": "server_url",
-                "hidden": 0,
-                "type": "StringField"
-              },
-              "my_mcp_server_list": {
-                "description": "Optional. One MCP server URL per line (Streamable HTTP transport), " +
-                  "e.g.:\nhttps://example.com/mcp\nhttps://other-example.com/mcp\n" +
-                  "Each server is identified by its URL alone - no separate name to fill in. If a " +
-                  "server needs sign-in, save this first, then use the Connect button that appears " +
-                  "for it below. A self-hosted server's origin must already be allowed by this app's " +
-                  "Content-Security-Policy connect-src, same constraint Base URL (in Setting) is " +
-                  "already subject to - otherwise the browser blocks the request. Leave empty for none.",
-                "title": "MCP Servers (one URL per line)",
-                "default": gadget.state.mcp_server_list,
-                "css_class": "",
-                "required": 0,
-                "editable": 1,
-                "key": "mcp_server_list",
-                "hidden": 0,
-                "type": "TextAreaField"
-              }
-            }},
-              "_links": {
-                "type": {
-                  // form_list display portal_type in header
-                  name: ""
+          return RSVP.all([
+            form_gadget.render({
+              erp5_document: {"_embedded": {"_view": {
+                "my_server_url": {
+                  "description": "Optional. A local forwarder used to reach " +
+                    "Base URL instead of calling it directly from the browser - avoids CORS/direct-" +
+                    "access requirements and is needed for streaming to work across most providers. " +
+                    "The forwarder's own origin must already be allowed by this app's Content-" +
+                    "Security-Policy connect-src, same constraint Base URL (in Setting) is already " +
+                    "subject to - otherwise the browser blocks the request. Leave empty to call Base " +
+                    "URL directly.",
+                  "title": "Proxy Server URL",
+                  "default": gadget.state.proxy_server_url,
+                  "css_class": "",
+                  "required": 0,
+                  "editable": 1,
+                  "key": "server_url",
+                  "hidden": 0,
+                  "type": "StringField"
+                },
+                "my_mcp_server_list": {
+                  "description": "Optional. One MCP server URL per line (Streamable HTTP transport), " +
+                    "e.g.:\nhttps://example.com/mcp\nhttps://other-example.com/mcp\n" +
+                    "Each server is identified by its URL alone - no separate name to fill in. If a " +
+                    "server needs sign-in, save this first, then use the Connect button that appears " +
+                    "for it below. A self-hosted server's origin must already be allowed by this app's " +
+                    "Content-Security-Policy connect-src, same constraint Base URL (in Setting) is " +
+                    "already subject to - otherwise the browser blocks the request. Leave empty for none.",
+                  "title": "MCP Servers (one URL per line)",
+                  "default": gadget.state.mcp_server_list,
+                  "css_class": "",
+                  "required": 0,
+                  "editable": 1,
+                  "key": "mcp_server_list",
+                  "hidden": 0,
+                  "type": "TextAreaField"
                 }
               }},
-            form_definition: {
-              group_list: [[
-                "top",
-                [["my_server_url"], ["my_mcp_server_list"]]
-              ]]
-            }
-          });
-        })
-        .push(function () {
-          return gadget.renderMcpConnectionList();
+                "_links": {
+                  "type": {
+                    // form_list display portal_type in header
+                    name: ""
+                  }
+                }},
+              form_definition: {
+                group_list: [[
+                  "top",
+                  [["my_server_url"], ["my_mcp_server_list"]]
+                ]]
+              }
+            }),
+            gadget.renderMcpConnectionList()
+          ]);
         });
     })
 

@@ -1,6 +1,6 @@
-/*global window, rJS, jIO */
+/*global window, rJS, RSVP, jIO */
 /*jslint nomen: true, indent: 2, maxerr: 3 */
-(function (window, rJS) {
+(function (window, rJS, RSVP) {
   "use strict";
 
   rJS(window)
@@ -83,27 +83,27 @@
       var gadget = this;
       return gadget.getDeclaredGadget("gadget_chat")
         .push(function (chat) {
-          return chat.render({
-            'hateoas_url': gadget.hateoas_url,
-            'jio_key': gadget.options.jio_key,
-            'disable_comment_poll': true,
-            'editor_options': {
-              editor: 'gadget_editor.html',
-              options: {
-                value: "",
-                key: "comment",
-                portal_type: "Artificial Task Line",
-                editable: true,
-                editor: 'codemirror',
-                maximize: true
+          return RSVP.all([
+            chat.render({
+              'hateoas_url': gadget.hateoas_url,
+              'jio_key': gadget.options.jio_key,
+              'disable_comment_poll': true,
+              'editor_options': {
+                editor: 'gadget_editor.html',
+                options: {
+                  value: "",
+                  key: "comment",
+                  portal_type: "Artificial Task Line",
+                  editable: true,
+                  editor: 'codemirror',
+                  maximize: true
+                }
               }
-            }
-          });
-        })
-        .push(function () {
-          return gadget.updateHeader({
-            page_title: "New Artificial Task"
-          });
+            }),
+            gadget.updateHeader({
+              page_title: "New Artificial Task"
+            })
+          ]);
         });
     });
-}(window, rJS));
+}(window, rJS, RSVP));
