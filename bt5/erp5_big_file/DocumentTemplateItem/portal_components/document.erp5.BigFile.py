@@ -2,7 +2,7 @@
 ##############################################################################
 #
 # Copyright (c) 2002 Zope Foundation and Contributors.
-#               2012 Nexedi SA and Contributors. All Rights Reserved.
+#               2012-2026 Nexedi SA and Contributors. All Rights Reserved.
 #                    Romain Courteaud <romain@nexedi.com>
 #
 # This software is subject to the provisions of the Zope Public License,
@@ -168,6 +168,10 @@ class BigFile(File):
     return mtime
 
   def _range_request_handler(self, REQUEST, RESPONSE):
+    data = self._baseGetData()
+    return self._iter_range(REQUEST, RESPONSE, data)
+
+  def _iter_range(self, REQUEST, RESPONSE, data):
     # HTTP Range header handling: return the response body if we serve a
     # range chunk out of our data, or None otherwise.
     range_ = REQUEST.get_header('Range', None)
@@ -177,121 +181,120 @@ class BigFile(File):
       # Later on, we need to serve a different mime-type as well.
       range_ = request_range
     if_range = REQUEST.get_header('If-Range', None)
-    if range_ is not None:
-      ranges = HTTPRangeSupport.parseRange(range_)
+    if range_ is None:
+      return
 
-      data = self._baseGetData()
+    ranges = HTTPRangeSupport.parseRange(range_)
 
-      if if_range is not None:
-        # Only send ranges if the data isn't modified, otherwise send
-        # the whole object. Support both ETags and Last-Modified dates!
-        if len(if_range) > 1 and if_range[:2] == 'ts':
-          # ETag:
-          if if_range != self.http__etag():
+    if if_range is not None:
+      # Only send ranges if the data isn't modified, otherwise send
+      # the whole object. Support both ETags and Last-Modified dates!
+      if len(if_range) > 1 and if_range[:2] == 'ts':
+        # ETag:
+        if if_range != self.http__etag():
+          # Modified, so send a normal response. We delete
+          # the ranges, which causes us to skip to the 200
+          # response.
+          ranges = None
+      else:
+        # Date
+        date = if_range.split( ';')[0]
+        try: mod_since=long_or_int(DateTime(date).timeTime())
+        except Exception: mod_since=None
+        if mod_since is not None:
+          last_mod = self._data_mtime()
+          if last_mod is None:
+            last_mod = 0
+          last_mod = long_or_int(last_mod)
+          if last_mod > mod_since:
             # Modified, so send a normal response. We delete
             # the ranges, which causes us to skip to the 200
             # response.
             ranges = None
+
+    if not ranges:
+      return
+
+    # Search for satisfiable ranges.
+    satisfiable = 0
+    for start, end in ranges:
+      if start < self.getSize():
+        satisfiable = 1
+        break
+
+    if not satisfiable:
+      RESPONSE.setHeader('Content-Range',
+          'bytes */%d' % self.getSize())
+      RESPONSE.setHeader('Accept-Ranges', 'bytes')
+      RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
+      RESPONSE.setHeader('Content-Type', self.content_type)
+      RESPONSE.setHeader('Content-Length', 0)
+      RESPONSE.setStatus(416)
+      return b''
+
+    ranges = HTTPRangeSupport.expandRanges(ranges, self.getSize())
+
+    if len(ranges) == 1:
+      # Easy case, set extra header and return partial set.
+      start, end = ranges[0]
+      size = end - start
+
+      RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
+      RESPONSE.setHeader('Content-Type', self.content_type)
+      RESPONSE.setHeader('Content-Length', size)
+      RESPONSE.setHeader('Accept-Ranges', 'bytes')
+      RESPONSE.setHeader('Content-Range',
+          'bytes %d-%d/%d' % (start, end - 1, self.getSize()))
+      RESPONSE.setStatus(206) # Partial content
+
+      # NOTE data cannot be None here (if it is - ranges are not satisfiable)
+      if isinstance(data, bytes):
+        return data[start:end]
+      return IterableAsStreamIterator(data.iterate(start, size), size)
+
+    boundary = choose_boundary()
+    content_type = '%s' % self.content_type
+
+    # Calculate the content length
+    size = (8 + len(boundary) + # End marker length
+        len(ranges) * (         # Constant lenght per set
+            49 + len(boundary) + len(content_type) +
+            len('%d' % self.getSize())))
+    for start, end in ranges:
+      # Variable length per set
+      size = (size + len('%d%d' % (start, end - 1)) +
+          end - start)
+
+    # Some clients implement an earlier draft of the spec, they
+    # will only accept x-byteranges.
+    draftprefix = (request_range is not None) and 'x-' or ''
+
+    RESPONSE.setHeader('Content-Length', size)
+    RESPONSE.setHeader('Accept-Ranges', 'bytes')
+    RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
+    RESPONSE.setHeader('Content-Type',
+        'multipart/%sbyteranges; boundary=%s' % (
+            draftprefix, boundary))
+    RESPONSE.setStatus(206) # Partial content
+
+    total_size = self.getSize()
+    def generator():
+      for start, end in ranges:
+        yield ('\r\n--%s\r\n'
+                'Content-Type: %s\r\n'
+                'Content-Range: bytes %d-%d/%d\r\n\r\n' % (
+                  boundary, content_type,
+                  start, end - 1, total_size)).encode('latin-1')
+
+        # NOTE data cannot be None here (if it is - ranges are not satisfiable)
+        if isinstance(data, bytes):
+          yield data[start:end]
         else:
-          # Date
-          date = if_range.split( ';')[0]
-          try: mod_since=long_or_int(DateTime(date).timeTime())
-          except Exception: mod_since=None
-          if mod_since is not None:
-            last_mod = self._data_mtime()
-            if last_mod is None:
-              last_mod = 0
-            last_mod = long_or_int(last_mod)
-            if last_mod > mod_since:
-              # Modified, so send a normal response. We delete
-              # the ranges, which causes us to skip to the 200
-              # response.
-              ranges = None
+          for chunk in data.iterate(start, end - start):
+            yield chunk
 
-      if ranges:
-        # Search for satisfiable ranges.
-        satisfiable = 0
-        for start, end in ranges:
-          if start < self.getSize():
-            satisfiable = 1
-            break
-
-        if not satisfiable:
-          RESPONSE.setHeader('Content-Range',
-              'bytes */%d' % self.getSize())
-          RESPONSE.setHeader('Accept-Ranges', 'bytes')
-          RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
-          RESPONSE.setHeader('Content-Type', self.content_type)
-          RESPONSE.setHeader('Content-Length', self.getSize())
-          RESPONSE.setStatus(416)
-          return b''
-
-        ranges = HTTPRangeSupport.expandRanges(ranges, self.getSize())
-
-        if len(ranges) == 1:
-          # Easy case, set extra header and return partial set.
-          start, end = ranges[0]
-          size = end - start
-
-          RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
-          RESPONSE.setHeader('Content-Type', self.content_type)
-          RESPONSE.setHeader('Content-Length', size)
-          RESPONSE.setHeader('Accept-Ranges', 'bytes')
-          RESPONSE.setHeader('Content-Range',
-              'bytes %d-%d/%d' % (start, end - 1, self.getSize()))
-          RESPONSE.setStatus(206) # Partial content
-
-          # NOTE data cannot be None here (if it is - ranges are not satisfiable)
-          if isinstance(data, bytes):
-            return data[start:end]
-          return IterableAsStreamIterator(data.iterate(start, size), size)
-
-        else:
-          boundary = choose_boundary()
-          content_type = '%s' % self.content_type
-
-          # Calculate the content length
-          size = (8 + len(boundary) + # End marker length
-              len(ranges) * (         # Constant lenght per set
-                  49 + len(boundary) + len(content_type) +
-                  len('%d' % self.getSize())))
-          for start, end in ranges:
-            # Variable length per set
-            size = (size + len('%d%d' % (start, end - 1)) +
-                end - start)
-
-          data = self._baseGetData()
-
-          # Some clients implement an earlier draft of the spec, they
-          # will only accept x-byteranges.
-          draftprefix = (request_range is not None) and 'x-' or ''
-
-          RESPONSE.setHeader('Content-Length', size)
-          RESPONSE.setHeader('Accept-Ranges', 'bytes')
-          RESPONSE.setHeader('Last-Modified', rfc1123_date(self._data_mtime()))
-          RESPONSE.setHeader('Content-Type',
-              'multipart/%sbyteranges; boundary=%s' % (
-                  draftprefix, boundary))
-          RESPONSE.setStatus(206) # Partial content
-
-          total_size = self.getSize()
-          def generator():
-            for start, end in ranges:
-              yield ('\r\n--%s\r\n'
-                     'Content-Type: %s\r\n'
-                     'Content-Range: bytes %d-%d/%d\r\n\r\n' % (
-                       boundary, content_type,
-                       start, end - 1, total_size)).encode('latin-1')
-
-              # NOTE data cannot be None here (if it is - ranges are not satisfiable)
-              if isinstance(data, bytes):
-                yield data[start:end]
-              else:
-                for chunk in data.iterate(start, end - start):
-                  yield chunk
-
-            yield ('\r\n--%s--\r\n' % boundary).encode('latin-1')
-          return IterableAsStreamIterator(generator(), size)
+      yield ('\r\n--%s--\r\n' % boundary).encode('latin-1')
+    return IterableAsStreamIterator(generator(), size)
 
   security.declareProtected(Permissions.View, 'index_html')
   def index_html(self, REQUEST, RESPONSE, format=_MARKER, inline=_MARKER, **kw): # pylint: disable=redefined-builtin

@@ -1,6 +1,6 @@
 # ERP5.Document | Tests for BigFile
 #
-# Copyright (C) 2015 Nexedi SA and Contributors. All Rights Reserved.
+# Copyright (C) 2015-2026 Nexedi SA and Contributors. All Rights Reserved.
 #               Kirill Smelkov <kirr@nexedi.com>
 #
 # WARNING: This program as such is intended to be used by professional
@@ -228,7 +228,7 @@ class TestBTreeData(ERP5TypeTestCase):
       pass
     checkBTreeData(data, 510, 0, 10, b'0001020304', [x * 10 for x in range(51)])
 
-class TestBigFile(ERP5TypeTestCase):
+class BigFileTestCase(ERP5TypeTestCase):
 
   # check that object (document) method corresponding to request returns
   # result, with expected response body, status and headers
@@ -257,6 +257,8 @@ class TestBigFile(ERP5TypeTestCase):
       rv = request.RESPONSE.getHeader(h)
       self.assertEqual(v, rv, '%s: %r != %r' % (h, v, rv))
 
+
+class TestBigFile(BigFileTestCase):
 
   # basic tests for working with BigFile via its public interface
   def testBigFile_01_Basic(self):
@@ -308,6 +310,8 @@ class TestBigFile(ERP5TypeTestCase):
     check(get({        'Range': 'bytes=0-1'}),{},   b'', b'xy' ,  206, {'Content-Length': '2',  'Content-Range': 'bytes 0-1/3'})
     check(get({        'Range': 'bytes=1-2'}),{},   b'',  b'yz',  206, {'Content-Length': '2',  'Content-Range': 'bytes 1-2/3'})
     check(get({        'Range': 'bytes=0-2'}),{},   b'', b'xyz',  206, {'Content-Length': '3',  'Content-Range': 'bytes 0-2/3'})
+    # unsatisfiable range
+    check(get({        'Range': 'bytes=5-7'}),{},   b'',    b'',  416, {'Content-Length': '0', 'Content-Range': 'bytes */3'})
 
     # append via PUT with range
     check(put({'Content-Range': 'bytes 3-4/5', 'Content-Length': '2'}, b'01'),{},  b'', b'', 204, {})
