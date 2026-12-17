@@ -40,7 +40,6 @@ import mock
 import transaction
 from random import randint
 from unittest import expectedFailure, skipIf
-from Products.ERP5Type.Utils import IZODBStreamIterator
 from Acquisition import aq_base
 from Products.ERP5Type.tests.ERP5TypeTestCase import ERP5TypeTestCase
 from Products.ERP5Type.tests.utils import DummyLocalizer
@@ -3381,7 +3380,7 @@ class TestLongRequestLogger(ERP5TypeTestCase):
     self.assertNotIn("large response body", long_request_log)
 
 
-@skipIf(IZODBStreamIterator is None, 'Zope without IZODBStreamIterator')
+@skipIf(six.PY2, 'Zope 4 without IZODBStreamIterator')
 class TestZODBStreaming(ERP5TypeTestCase):
   """The publisher sends an IZODBStreamIterator body a bit at a time, and keeps
   the ZODB connection of the request open until the body is closed.
