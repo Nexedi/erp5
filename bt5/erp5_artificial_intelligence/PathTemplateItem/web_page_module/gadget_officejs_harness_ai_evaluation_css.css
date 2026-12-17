@@ -1,0 +1,204 @@
+.eval-section {
+  margin: 1em 0;
+}
+
+.eval-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9em;
+}
+
+.eval-table th,
+.eval-table td {
+  border: 1px solid #ccc;
+  padding: 0.3em 0.5em;
+  text-align: left;
+  vertical-align: top;
+}
+
+.eval-pass {
+  color: #1a7f37;
+  font-weight: bold;
+}
+
+.eval-fail {
+  color: #c62828;
+  font-weight: bold;
+}
+
+.eval-better {
+  color: #1a7f37;
+}
+
+.eval-worse {
+  color: #c62828;
+}
+
+.eval-controls label {
+  margin-right: 1em;
+}
+
+.eval-controls input[type=number] {
+  width: 4em;
+}
+
+.eval-controls button {
+  margin: 0 0.5em 0 0;
+  padding: 0.55em 1em;
+  font-size: 0.95em;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #0E81C2;
+  border-radius: 6px;
+  background: #0E81C2;
+  color: #fff;
+}
+
+.eval-controls button[name="stop"] {
+  border-color: #D64545;
+  background: #fff;
+  color: #D64545;
+}
+
+.eval-controls button[name="new_case"],
+.eval-controls button[name="load_default_case"] {
+  background: #fff;
+  color: #0E81C2;
+}
+
+.eval-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.eval-inline label {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.eval-inline select,
+.eval-inline input {
+  display: inline-block;
+}
+
+.eval-inline select {
+  width: auto;
+  max-width: 15em;
+}
+
+.eval-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.eval-flag {
+  color: #b26a00;
+  font-weight: 600;
+}
+
+.eval-waiting {
+  color: #777;
+}
+
+.eval-running {
+  font-weight: 600;
+  color: #0E81C2;
+}
+
+.eval-task > div {
+  border: 1px dashed #999;
+  margin-top: 1em;
+}
+
+.eval-case-json {
+  width: 100%;
+  font-family: monospace;
+}
+
+.eval-case-table button {
+  margin: 0.3em 0.3em 0 0;
+  padding: 0.2em 0.7em;
+  font-size: 0.85em;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #0E81C2;
+  border-radius: 4px;
+  background: #fff;
+  color: #0E81C2;
+}
+
+.eval-case-table button[name="remove_case"],
+.eval-case-table button[name="cancel_case"] {
+  border-color: #D64545;
+  color: #D64545;
+}
+
+.eval-case-table button:hover {
+  background: #0E81C2;
+  color: #fff;
+}
+
+.eval-case-table button[name="remove_case"]:hover,
+.eval-case-table button[name="cancel_case"]:hover {
+  background: #D64545;
+}
+
+.eval-case-table button.eval-icon-button {
+  padding: 0.2em 0.4em;
+  border-color: transparent;
+  background: transparent;
+  font-size: 1em;
+}
+
+.eval-case-table button.eval-icon-button:hover {
+  border-color: #0E81C2;
+  background: #fff;
+  color: #0E81C2;
+}
+
+.eval-case-table button.eval-icon-button[name="remove_case"]:hover {
+  border-color: #D64545;
+  background: #fff;
+  color: #D64545;
+}
+
+.eval-case-table button[name="save_case"],
+.eval-case-table button[name="cancel_case"] {
+  margin: 0.5em 0.5em 0 0;
+  padding: 0.45em 1.2em;
+  font-size: 0.95em;
+}
+
+.eval-noise {
+  color: #888;
+}
+
+.eval-hidden {
+  margin-left: 0.4em;
+  color: #6a4c93;
+}
+
+.version-item {
+  margin-bottom: 0.5em;
+}
+
+.version-table button.version-remove-item,
+.version-item button.version-remove-item {
+  margin-left: 0.3em;
+  padding: 0.1em 0.3em;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #D64545;
+  cursor: pointer;
+}
+
+.version-table button.version-remove-item:hover,
+.version-item button.version-remove-item:hover {
+  border-color: #D64545;
+}
