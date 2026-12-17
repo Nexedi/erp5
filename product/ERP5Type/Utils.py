@@ -71,7 +71,6 @@ try:
   from ZPublisher.Iterators import IZODBStreamIterator
 except ImportError: # BBB Zope without IZODBStreamIterator (Zope 4)
   IZODBStreamIterator = None
-  assert six.PY2
 
 try:
   import chardet
