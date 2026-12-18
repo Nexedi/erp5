@@ -467,10 +467,10 @@ class Image(TextConvertableMixin, File, OFSImage):
     img_width = int(img_width)
     img_height = int(img_height)
 
-    if height > img_height * width / img_width:
-      height = img_height * width / img_width
+    if height > img_height * width // img_width:
+      height = img_height * width // img_width
     else:
-      width =  img_width * height / img_height
+      width =  img_width * height // img_height
     return (width, height)
 
   security.declareProtected(Permissions.AccessContentsInformation, 'getSizeFromImageDisplay')
