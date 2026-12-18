@@ -16,6 +16,14 @@
   vertical-align: top;
 }
 
+.eval-case-table td {
+  overflow-wrap: anywhere;
+}
+
+.eval-table-scroll {
+  overflow-x: auto;
+}
+
 .eval-pass {
   color: #1a7f37;
   font-weight: bold;
