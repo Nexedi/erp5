@@ -16,7 +16,8 @@
   - link
   - description
   - author
-  - category (the column value can also be a list of strings, one tag per item)
+  - category (the column value can also be a list of strings, one tag per item,
+    each value can be 'category | domain', as ListField items)
   - comments
   - enclosure
   - guid
@@ -69,6 +70,10 @@ for line in line_list:
     if hasattr(value, 'rfc822'):
       # format dates
       value = value.rfc822()
+    if header == 'category' and not isinstance(value, (list, tuple)):
+      # a single category is handled as a one item list, using the rendered
+      # (not quoted) value, as category is quoted when the tag is built
+      value = [value_tuple[1]]
     rss_item_dict[header] = value
   # build xml from dict (we have to do it here because we need to manipulate tag names
   rss_item_string = ''
@@ -84,10 +89,21 @@ for line in line_list:
       # ERP5 does not generate url in guid by default
       rss_item_string += ('\t\t\t<%s isPermaLink="false">%s</%s>\n' % (key,value or '',key))
       continue
-    elif key == 'category' and isinstance(value, (list, tuple)):
-      # category getter can return a list of strings, one tag per item
+    elif key == 'category':
+      # category getter can return a list of strings, one tag per item.
+      # Like ListField items ('label | value'), an item can be written as
+      # 'category | domain' to set the RSS 2.0 category domain attribute,
+      # so the same list can still be rendered by a ListField on user interface.
       for category in value:
-        if category:
+        domain = None
+        if category and '|' in category:
+          category, domain = [x.strip() for x in category.split('|')[:2]]
+        if not category:
+          continue
+        if domain:
+          rss_item_string += ('\t\t\t<%s domain="%s">%s</%s>\n' % (
+            key, html_quote(domain), html_quote(category), key))
+        else:
           rss_item_string += ('\t\t\t<%s>%s</%s>\n' % (key, html_quote(category), key))
       continue
     rss_item_string += ('\t\t\t<%s>%s</%s>\n' % (key,value or '',key))
