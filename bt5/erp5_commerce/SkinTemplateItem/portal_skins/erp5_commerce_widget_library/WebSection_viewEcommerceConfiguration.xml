@@ -110,12 +110,6 @@
                     <value>
                       <list>
                         <string>my_ecommerce_test_environment_enabled</string>
-                        <string>my_ecommerce_paypal_username</string>
-                        <string>my_ecommerce_paypal_password</string>
-                        <string>my_ecommerce_paypal_signature</string>
-                        <string>my_ecommerce_paypal_sandbox_username</string>
-                        <string>my_ecommerce_paypal_sandbox_password</string>
-                        <string>my_ecommerce_paypal_sandbox_signature</string>
                       </list>
                     </value>
                 </item>
