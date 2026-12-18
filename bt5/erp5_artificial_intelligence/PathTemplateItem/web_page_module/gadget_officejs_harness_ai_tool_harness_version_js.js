@@ -6,7 +6,6 @@
   var READ_LINE_COUNT = 400,
     MATCH_MAX_COUNT = 100,
     GADGET_DESCRIPTION_DICT = {
-      gadget_chat_ui: "the chat display: posts, answers, tool call traces and the editor",
       gadget_officejs_harness_ai_agent: "the agent: SYSTEM_PROMPT and the agent loop (LLM requests, " +
         "tool calls, retries, turn limit, cancel)",
       gadget_officejs_harness_ai_confirmation: "the dialog that asks the user to confirm a tool call",

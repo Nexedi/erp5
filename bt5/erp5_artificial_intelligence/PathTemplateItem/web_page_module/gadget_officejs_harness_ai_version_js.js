@@ -33,6 +33,8 @@
       "gadget_officejs_harness_ai_version.js", "marked.umd.js"],
     VERSION_CONTENT_TYPE_DICT = {html: "text/html", js: "application/javascript", css: "text/css"},
     VERSION_READ_ONLY_FILE_LIST = ["domsugar.js", "marked.umd.js",
+      "gadget_chat_ui.css", "gadget_chat_ui.html",
+      "gadget_chat_ui.js",
       "gadget_officejs_harness_ai_artificial_task_view.html", "gadget_officejs_harness_ai_artificial_task_view.js",
       "gadget_officejs_harness_ai_artificial_task_view.css",
       "gadget_officejs_harness_ai_evaluator.html", "gadget_officejs_harness_ai_evaluator.js",

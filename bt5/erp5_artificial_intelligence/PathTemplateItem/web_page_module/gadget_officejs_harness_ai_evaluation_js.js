@@ -350,7 +350,7 @@
           "and change it (system prompt, tool descriptions, code) to fix the failed checks only: each " +
           "change must answer a failed check.\n" +
           "4. Compare the version with the version in use (the default if none is chosen) with " +
-          "run_evaluation (version_id, repeat 3).\n" +
+          "run_evaluation (version_id, no repeat ).\n" +
           "5. If the verdict is not \"better\", you can change the version and compare again: at most 3 " +
           "comparisons and 2 versions in all. Do not run anything else.\n" +
           "At the end, tell me what you changed and the failed check each change fixes, the version and " +

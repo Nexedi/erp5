@@ -40,7 +40,7 @@
         </item>
         <item>
             <key> <string>_EtagSupport__etag</string> </key>
-            <value> <string>ts93354315.7493305</string> </value>
+            <value> <string>ts97586593.0708494</string> </value>
         </item>
         <item>
             <key> <string>_Modify_portal_content_Permission</string> </key>
@@ -67,7 +67,7 @@
         </item>
         <item>
             <key> <string>content_md5</string> </key>
-            <value> <string>87cd56238df9bfb82954250abe4c3c32</string> </value>
+            <value> <string>1e3d8767bad8493dc7cd4faf3468f5a0</string> </value>
         </item>
         <item>
             <key> <string>content_type</string> </key>
@@ -101,7 +101,7 @@
         </item>
         <item>
             <key> <string>size</string> </key>
-            <value> <int>10819</int> </value>
+            <value> <int>10897</int> </value>
         </item>
         <item>
             <key> <string>version</string> </key>
@@ -181,7 +181,7 @@
                           <tuple/>
                           <state>
                             <tuple>
-                              <float>1791400000.0</float>
+                              <float>1797586681.82701</float>
                               <string>UTC</string>
                             </tuple>
                           </state>
@@ -230,7 +230,7 @@
                   </item>
                   <item>
                       <key> <string>serial</string> </key>
-                      <value> <string>1036.44500.18580.49134</string> </value>
+                      <value> <string>1037.50943.2247.38621</string> </value>
                   </item>
                   <item>
                       <key> <string>state</string> </key>
@@ -246,7 +246,7 @@
                           <tuple/>
                           <state>
                             <tuple>
-                              <float>1793354315.75429</float>
+                              <float>1797586593.085225</float>
                               <string>UTC</string>
                             </tuple>
                           </state>
