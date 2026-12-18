@@ -8,8 +8,9 @@
     GENERATE_LABEL = "RSS feed of all your forums",
     LOADING_LABEL = "Loading RSS link...",
     ERROR_LABEL = "Fail to load RSS link. Please try again later.",
+    OPML_LABEL = "Export all forum feeds (OPML)",
     LABEL_LIST = [COPY_LABEL, COPIED_LABEL, GENERATE_LABEL, LOADING_LABEL,
-                  ERROR_LABEL],
+                  ERROR_LABEL, OPML_LABEL],
     BUTTON_CLASS = "ui-btn-icon-left",
     RSS_URL_SCRIPT = "DiscussionForum_getRssAccessUrlAsJSON";
 
@@ -90,6 +91,7 @@
             jio_key: options.jio_key || "",
             url_script: options.url_script || RSS_URL_SCRIPT,
             generate_label: translation_dict[generate_label],
+            opml_url: options.opml_url || "",
             status: "",
             translation_dict: translation_dict
           });
@@ -100,8 +102,14 @@
       var gadget = this,
         translation_dict = gadget.state.translation_dict,
         button = gadget.element.querySelector('button'),
+        opml_link = gadget.element.querySelector('a[download]'),
         field_element = gadget.element.querySelector('div');
 
+      opml_link.hidden = !gadget.state.opml_url;
+      if (gadget.state.opml_url) {
+        opml_link.href = gadget.state.opml_url;
+        opml_link.textContent = translation_dict[OPML_LABEL];
+      }
       if (gadget.state.status) {
         button.textContent = translation_dict[gadget.state.status];
         return;
