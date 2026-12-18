@@ -273,8 +273,10 @@ body.cke_editable a {
   text-decoration: none;
 }
 
-div[data-gadget-url$="gadget_project_rss_link.html"] button {
+div[data-gadget-url$="gadget_project_rss_link.html"] button,
+div[data-gadget-url$="gadget_project_rss_link.html"] a[download] {
   color: #212529;
+  text-decoration: none;
   padding: 3pt;
   border: 1px solid rgba(0, 0, 0, 0.14);
   border-radius: 0.325em;
@@ -282,6 +284,11 @@ div[data-gadget-url$="gadget_project_rss_link.html"] button {
   margin-top: 6pt;
 }
 
-div[data-gadget-url$="gadget_project_rss_link.html"] button:before {
+div[data-gadget-url$="gadget_project_rss_link.html"] button:before,
+div[data-gadget-url$="gadget_project_rss_link.html"] a[download]:before {
   padding-right: 4pt;
+}
+
+div[data-gadget-url$="gadget_project_rss_link.html"] a[download][hidden] {
+  display: none;
 }
