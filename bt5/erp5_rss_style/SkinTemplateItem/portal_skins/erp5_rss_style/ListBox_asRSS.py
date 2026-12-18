@@ -16,7 +16,8 @@
   - link
   - description
   - author
-  - category
+  - category (the column value can also be a list of strings, one tag per item,
+    each item can be 'category | domain', as ListField items)
   - comments
   - enclosure
   - guid
@@ -83,6 +84,23 @@ for line in line_list:
     elif key == 'guid':
       # ERP5 does not generate url in guid by default
       rss_item_string += ('\t\t\t<%s isPermaLink="false">%s</%s>\n' % (key,value or '',key))
+      continue
+    elif key == 'category' and isinstance(value, (list, tuple)):
+      # category getter can return a list of strings, one tag per item.
+      # Like ListField items ('label | value'), an item can be written as
+      # 'category | domain' to set the RSS 2.0 category domain attribute,
+      # so the same list can still be rendered by a ListField on user interface.
+      for category in value:
+        domain = None
+        if category and '|' in category:
+          category, domain = [x.strip() for x in category.split('|')[:2]]
+        if not category:
+          continue
+        if domain:
+          rss_item_string += ('\t\t\t<%s domain="%s">%s</%s>\n' % (
+            key, html_quote(domain), html_quote(category), key))
+        else:
+          rss_item_string += ('\t\t\t<%s>%s</%s>\n' % (key, html_quote(category), key))
       continue
     rss_item_string += ('\t\t\t<%s>%s</%s>\n' % (key,value or '',key))
 

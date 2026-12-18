@@ -29,6 +29,7 @@ import time
 import unittest
 
 from Products.ERP5Type.tests.ERP5TypeTestCase import ERP5TypeTestCase
+from Products.ERP5Type.tests.utils import createZODBPythonScript
 
 from xml.dom.minidom import parseString
 
@@ -198,6 +199,47 @@ class TestRSS(ERP5TypeTestCase):
     self.assertEqual(len(item.getElementsByTagName('pubDate')), 1)
     # is date formatted correctly?
     self.assertEqual(one.getCreationDate().rfc822(), getSubnodeContent(item, 'pubDate'))
+
+  def test_03_renderRSSCategoryList(self):
+    """
+      The category column can return a list of strings, one category tag is
+      rendered per non empty item. As ListField items ('label | value'), an
+      item can be written as 'category | domain' to set the domain attribute.
+    """
+    portal = self.getPortal()
+    createZODBPythonScript(portal.portal_skins.custom,
+      'Person_getTestRSSCategoryList', '**kw',
+      "return ['Category | domain:%s' % context.getTitle(), "
+      "'Plain', '', ' | no_category', 'A&B | http://x/?a=1&b=2']")
+
+    request = self.app.REQUEST
+    request.set('portal_skin', 'RSS')
+    portal.portal_skins.changeSkin('RSS')
+
+    portal.manage_addProduct['ERP5Form'].addERP5Form('Test_viewCategory', 'View')
+    portal.Test_viewCategory.manage_addField('listbox', 'listbox', 'ListBox')
+    portal.Test_viewCategory.listbox.manage_edit_xmlrpc(
+        dict(columns=[('title', 'Title'),
+                      ('Person_getTestRSSCategoryList', 'category')],
+             sort=[('creation_date', 'descending')],
+             list_action='list',
+             search=1,
+             select=1,
+             list_method='searchFolder',
+             count_method='countFolder',
+             selection_name='rss_folder_selection'))
+
+    doc = parseString(self.portal.person_module.Test_viewCategory())
+    item_list = doc.getElementsByTagName('item')
+    self.assertEqual(len(item_list), 2)
+    for item, title in zip(item_list, ('Two', 'One')):
+      self.assertEqual(getSubnodeContent(item, 'title'), title)
+      self.assertEqual(
+        [(getNodeContent(category), category.getAttribute('domain'))
+          for category in item.getElementsByTagName('category')],
+        [('Category', 'domain:%s' % title),
+         ('Plain', ''),
+         ('A&B', 'http://x/?a=1&b=2')])
 
 def test_suite():
   suite = unittest.TestSuite()
