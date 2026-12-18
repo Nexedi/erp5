@@ -16,7 +16,7 @@
   - link
   - description
   - author
-  - category
+  - category (the column value can also be a list of strings, one tag per item)
   - comments
   - enclosure
   - guid
@@ -83,6 +83,12 @@ for line in line_list:
     elif key == 'guid':
       # ERP5 does not generate url in guid by default
       rss_item_string += ('\t\t\t<%s isPermaLink="false">%s</%s>\n' % (key,value or '',key))
+      continue
+    elif key == 'category' and isinstance(value, (list, tuple)):
+      # category getter can return a list of strings, one tag per item
+      for category in value:
+        if category:
+          rss_item_string += ('\t\t\t<%s>%s</%s>\n' % (key, html_quote(category), key))
       continue
     rss_item_string += ('\t\t\t<%s>%s</%s>\n' % (key,value or '',key))
 
