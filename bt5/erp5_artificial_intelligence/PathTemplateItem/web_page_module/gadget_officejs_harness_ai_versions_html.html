@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>OfficeJS Harness AI Versions Page</title>
+
+    <script src="rsvp.js"></script>
+    <script src="renderjs.js"></script>
+    <script src="domsugar.js"></script>
+    <script src="jiodev.js"></script>
+    <script src="gadget_officejs_harness_ai_version.js"></script>
+    <link rel="stylesheet" type="text/css" href="gadget_officejs_harness_ai_evaluation.css">
+
+    <script src="gadget_erp5_page_ojs_harness_ai_versions.js"></script>
+  </head>
+
+  <body>
+    <form>
+      <div class="eval-section eval-controls">
+        <button type="submit" name="new_version">New version</button>
+      </div>
+
+      <div class="eval-section">
+        <table class="eval-table version-table">
+          <thead>
+            <tr><th>Version</th><th>Date</th><th>Source</th><th>Description</th><th>Changed files</th><th>Defined tools</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </form>
+
+    <form>
+      <div class="eval-section eval-controls eval-inline">
+        <label>Version <select name="version_id"></select></label>
+        <label>File <select name="file"></select></label>
+      </div>
+      <div class="eval-section version-value-editor"
+           data-gadget-url="gadget_editor.html"
+           data-gadget-scope="value_editor"
+           data-gadget-sandbox="public">
+      </div>
+      <div class="eval-section eval-controls">
+        <button type="submit" name="save">Save</button>
+        <span class="version-add-hint eval-flag"></span>
+      </div>
+    </form>
+  </body>
+</html>

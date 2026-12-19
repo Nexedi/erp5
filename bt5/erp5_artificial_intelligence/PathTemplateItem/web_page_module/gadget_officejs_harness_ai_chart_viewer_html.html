@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta http-equiv="Content-type" content="text/html; charset=utf-8" />
+    <title></title>
+    <!-- Not a gadget: a plain page, served from the "chart_viewer" Web
+         Section, whose Content-Security-Policy gives an isolated origin,
+         without network, where only the scripts of this site run. The
+         visualisation tool renders in it the ECharts option given by
+         postMessage. -->
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
+      .chart { width: 100%; height: 100%; }
+      .error { padding: 1em; font: 0.9em sans-serif; color: #B42318; white-space: pre-wrap; }
+    </style>
+    <script src="echarts6.min.js"></script>
+    <script src="gadget_officejs_harness_ai_chart_viewer.js"></script>
+  </head>
+  <body>
+    <div class="chart"></div>
+  </body>
+</html>

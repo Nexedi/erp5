@@ -1,0 +1,81 @@
+.harness-ai-confirmation {
+  box-sizing: border-box;
+  width: min(46em, calc(100vw - 2em));
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  font-family: inherit;
+  color: #1F2328;
+  background: #fff;
+}
+
+.harness-ai-confirmation::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.harness-ai-confirmation-header {
+  padding: 0.9em 1.2em;
+  background: #FFF4DB;
+  border-bottom: 1px solid #F0C36D;
+  border-radius: 10px 10px 0 0;
+  font-weight: 600;
+  color: #8A5A00;
+}
+
+.harness-ai-confirmation-body {
+  padding: 1em 1.2em;
+}
+
+.harness-ai-confirmation-title {
+  margin: 0 0 0.8em 0;
+  font-size: 1.05em;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.harness-ai-confirmation-detail {
+  margin: 0;
+  padding: 0.7em 0.8em;
+  max-height: 12em;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 0.85em;
+  line-height: 1.4;
+  background: #F6F7F9;
+  border: 1px solid #E4E7EC;
+  border-radius: 6px;
+}
+
+.harness-ai-confirmation-button-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5em;
+  padding: 0.9em 1.2em;
+  border-top: 1px solid #E4E7EC;
+}
+
+.harness-ai-confirmation-button-list button {
+  margin: 0;
+  padding: 0.55em 1em;
+  font-size: 0.95em;
+  white-space: nowrap;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #0E81C2;
+  border-radius: 6px;
+  background: #fff;
+  color: #0E81C2;
+}
+
+.harness-ai-confirmation-button-list button[data-confirmation-choice="task"] {
+  background: #0E81C2;
+  color: #fff;
+}
+
+.harness-ai-confirmation-button-list button[data-confirmation-choice="refuse"] {
+  border-color: #D64545;
+  color: #D64545;
+}

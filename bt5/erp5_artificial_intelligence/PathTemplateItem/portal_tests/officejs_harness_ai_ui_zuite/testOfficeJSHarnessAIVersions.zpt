@@ -1,0 +1,555 @@
+<html xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>Test OfficeJS Harness AI - Versions</title>
+</head>
+<body>
+<table cellpadding="1" cellspacing="1" border="1">
+<thead>
+<tr><td rowspan="1" colspan="3">Test OfficeJS Harness AI - Versions</td></tr>
+</thead><tbody>
+<tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/init" />
+<tr>
+  <td>open</td>
+  <td>${base_url}/web_site_module/officejs_harness_ai/</td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/setup_fake_llm_and_new_task" />
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//select[@name='file']/option[@value='gadget_officejs_harness_ai_agent.js']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='default']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+  <td>//button[@name='save' and @disabled]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@name='new_version']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Version 1 created']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Version 1 created']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Version 1 created']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='1']]//button[@name='use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='default']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='1']]//button[@name='use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='1']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>select</td>
+  <td>//select[@name='file']</td>
+  <td>value=gadget_officejs_harness_ai_agent.js</td>
+</tr>
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){return window.document.querySelector('.version-value-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror.getValue().indexOf('This agent runs inside a web browser tab')!==-1;})()</td>
+  <td>true</td>
+</tr>
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.version-value-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue(cm.getValue().replace('This agent runs inside a web browser tab','HARNESS-RULE-MARKER: This agent runs inside a web browser tab'));return cm.getValue().indexOf('HARNESS-RULE-MARKER: This agent')!==-1;})()</td>
+  <td>true</td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@name='save']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='1']]//div[@data-file='gadget_officejs_harness_ai_agent.js']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@name='new_version']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Version 2 created']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Version 2 created']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[@data-gadget-scope='notification' and @class='visible']//button[@class='success' and text()='Version 2 created']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='2']]//button[@name='use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){return window.document.querySelector('.version-value-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror.getValue().indexOf('HARNESS-RULE-MARKER: This agent')!==-1;})()</td>
+  <td>true</td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='1']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='2']]//button[@name='use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='2']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>select</td>
+  <td>//select[@name='file']</td>
+  <td>value=gadget_officejs_harness_ai_tool_read_cache.js</td>
+</tr>
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){return window.document.querySelector('.version-value-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror.getValue().indexOf('Read an earlier tool result')!==-1;})()</td>
+  <td>true</td>
+</tr>
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.version-value-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue(cm.getValue().replace('Read an earlier tool result','HARNESS-TOOL-MARKER: Read an earlier tool result'));return cm.getValue().indexOf('HARNESS-TOOL-MARKER: Read')!==-1;})()</td>
+  <td>true</td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@name='save']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[last()]/span[text()='In use']]//div[@data-file='gadget_officejs_harness_ai_tool_read_cache.js']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[last()]/span[text()='In use']]//div[@data-file='gadget_officejs_harness_ai_agent.js']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[last()]/span[text()='In use']]//div[@data-file='gadget_officejs_harness_ai_tool_read_cache.js']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='New Artificial Task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='New Artificial Task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[contains(@class, 'version-value-editor')]</td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please check for harness rule');return cm.getValue();})()</td>
+  <td>Please check for harness rule</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Harness rule in system prompt: True, in tool definition: True</td>
+  <td></td>
+</tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//select[@name='file']/option[@value='gadget_officejs_harness_ai_agent.js']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='2']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[last()]/span[text()='In use']]//div[@data-file='gadget_officejs_harness_ai_agent.js']//button[@name='remove_item']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[last()]/span[text()='In use']]//div[@data-file='gadget_officejs_harness_ai_agent.js']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>assertElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='2']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='New Artificial Task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='New Artificial Task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[contains(@class, 'version-value-editor')]</td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please check for harness rule');return cm.getValue();})()</td>
+  <td>Please check for harness rule</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Harness rule in system prompt: False, in tool definition: True</td>
+  <td></td>
+</tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//select[@name='file']/option[@value='gadget_officejs_harness_ai_agent.js']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='2']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='default']]//button[@name='use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='default']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='New Artificial Task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='New Artificial Task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[contains(@class, 'version-value-editor')]</td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please check for harness rule');return cm.getValue();})()</td>
+  <td>Please check for harness rule</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Harness rule in system prompt: False, in tool definition: False</td>
+  <td></td>
+</tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//select[@name='file']/option[@value='gadget_officejs_harness_ai_agent.js']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='default']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='1']]//button[@name='use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='1']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='New Artificial Task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='New Artificial Task']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementNotPresent</td>
+  <td>//div[contains(@class, 'version-value-editor')]</td>
+  <td></td>
+</tr>
+<tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/wait_for_editor" />
+<tr>
+  <td>waitForEval</td>
+  <td>(function(){var cm=window.document.querySelector('.chat-editor iframe').contentWindow.document.querySelector('.CodeMirror').CodeMirror;cm.setValue('Please check for harness rule');return cm.getValue();})()</td>
+  <td>Please check for harness rule</td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//input[@data-i18n='[value]Post Comment'][not(@disabled)]</td>
+  <td></td>
+</tr>
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_agent_frame" />
+<tr>
+  <td>waitForTextPresent</td>
+  <td>Harness rule in system prompt: True, in tool definition: False</td>
+  <td></td>
+</tr>
+
+<!-- Put the default back in use, so that the next tests do not run a version -->
+    <tal:block metal:use-macro="here/Zuite_CommonTemplateForHarnessAI/macros/select_top_frame" />
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//button[@data-i18n='Menu']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//a[text()='Harness Versions']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='default']]//button[@name='use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='default']]//button[@name='use']</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//table[contains(@class, 'version-table')]//tr[td[1][text()='default']]/td[last()]/span[text()='In use']</td>
+  <td></td>
+</tr>
+</tbody></table>
+</body>
+</html>
