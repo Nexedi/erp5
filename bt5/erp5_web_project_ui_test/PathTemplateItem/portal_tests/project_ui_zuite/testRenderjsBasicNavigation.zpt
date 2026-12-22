@@ -225,7 +225,7 @@
 </tr>
 <tr>
  <td>assertElementPresent</td>
- <td>//a[text()='Opened Task Reports']</td>
+ <td>//a[text()='Ongoing Task Reports']</td>
  <td></td>
 </tr>
 <tr>

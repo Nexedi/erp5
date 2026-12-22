@@ -22,6 +22,7 @@ decoupled case), so the deep-link is exercised here, where the provider is prese
 
 import json
 import os
+import time
 import unittest
 from collections import OrderedDict
 from xml.dom.minidom import parseString
@@ -55,6 +56,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
   def beforeTearDown(self):
     self.abort()
     for module in (self.portal.discussion_thread_module,
+                   self.portal.discussion_forum_module,
                    self.portal.bug_module):
       module.manage_delObjects(list(module.objectIds()))
     self.tic()
@@ -100,6 +102,22 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       self.assertIn('p.jio_key=%s' % forum.getRelativeUrl(), link)
       self.assertIn('n.jio_key=%s' % thread.getRelativeUrl(), link)
       self.assertIn('n.last_post=', link)
+
+  def test_app_reply_url_opens_the_reply_dialog(self):
+    """The router finds the dialog by action name, and p.* is where Cancel
+    goes back: the thread at the post."""
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.objectValues(portal_type='Discussion Post')
+    thread_url = thread.getRelativeUrl()
+    self.assertEqual(
+      '%s/#!display_erp5_dialog_with_history?p.jio_key=%s&p.page=form&'
+      'p.view=view&p.last_post=1&n.jio_key=%s&n.page=add_discussion_post'
+      % (self.portal.absolute_url(), thread_url, thread_url),
+      post.DiscussionPost_getAppReplyUrl())
+    self.assertIn('add_discussion_post',
+                  [x.getReference() for x in
+                   self.portal.portal_types['Discussion Thread']
+                       .getActionInformationList()])
 
   def test_rss_feed_link_targets_the_post_position(self):
     """Each item <link> carries the rank of its post in the thread, so it does
@@ -475,6 +493,32 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       self.assertIn('#!push_history_stored_state', link)
       self.assertIn('p.jio_key=%s&' % forum.getRelativeUrl(), link)
 
+  def _getForumFeedTitleDict(self):
+    doc = parseString(
+      self._getForumFeedSection().WebSection_viewLatestForumPostListAsRSS())
+    return {getSubnodeContent(x, 'guid'): getSubnodeContent(x, 'title')
+            for x in doc.getElementsByTagName('item')}
+
+  def test_forum_feed_rss_titles_start_with_the_forum(self):
+    """Items come from several forums: the title tells which one."""
+    expected_dict = {}
+    for forum_title in ('Forum A', 'Forum B & C'):
+      forum, thread = self._createForumThreadWithPosts(n_posts=1)
+      forum.setTitle(forum_title)
+      post, = thread.objectValues(portal_type='Discussion Post')
+      expected_dict[post.getRelativeUrl()] = '[%s] %s' % (
+        forum_title, post.getTitle())
+    self.tic()
+    self.assertEqual(expected_dict, self._getForumFeedTitleDict())
+
+  def test_forum_feed_rss_title_without_forum_is_the_post_title(self):
+    forum, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.objectValues(portal_type='Discussion Post')
+    self.portal.discussion_forum_module.manage_delObjects([forum.getId()])
+    self.tic()
+    self.assertEqual({post.getRelativeUrl(): post.getTitle()},
+                     self._getForumFeedTitleDict())
+
   def test_forum_feed_section_is_wired_to_forum_page_and_link_page(self):
     """The forum view field and the Web Section project_view action both name
     the section by its relative url; a rename on either side breaks the link
@@ -774,6 +818,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       field_my_source_decision_title='',
       field_my_bug_severity='',
       field_my_bug_priority='',
+      default_field_my_tested='0',
     ))
     bug.Bug_viewProject.validate_all_to_request(self.portal.REQUEST)
     self.assertEqual('edited', self.portal.REQUEST.get('my_description'))
@@ -831,6 +876,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     image, = line.contentValues()
     self.assertEqual([{'title': 'erp5_logo_small.png',
                        'url': image.File_getDownloadUrl(),
+                       'relative_url': image.getRelativeUrl(),
                        'content_type': 'Image'}],
                      line.BugLine_getAttachmentList())
 
@@ -875,6 +921,36 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertEqual(['my_posts'],
                      [field.getId() for field in form.get_fields_in_group('center')])
     self.assertEqual('rss-feed-thread', form.my_posts.get_value('title'))
+
+  def test_thread_app_view_links_to_its_forum(self):
+    """A thread opened from a direct link has no history: its view links to the
+    forum above the posts."""
+    action, = [x for x in self.portal.portal_types['Discussion Thread']
+                                   .getActionInformationList()
+               if x.getReference() == 'project_view']
+    self.assertIn('DiscussionThread_viewProject', action.getActionText())
+    forum, thread = self._createForumThreadWithPosts(n_posts=1)
+    forum.setTitle('Linked Forum')
+    form = thread.DiscussionThread_viewProject
+    self.assertEqual(['forum_link'],
+                     [field.getId() for field in form.get_fields_in_group('left')])
+    self.assertEqual(['my_posts'],
+                     [field.getId() for field in form.get_fields_in_group('center')])
+    self.assertEqual('rss-feed-thread', form.my_posts.get_value('title'))
+    self.assertNotEqual('', form.my_posts.get_value('default'))
+    self.assertEqual('Linked Forum', form.forum_link.get_value('default'))
+    self.assertEqual(
+      '#!push_history_stored_state?n.jio_key=%s&n.page=form&n.view=view'
+      % forum.getRelativeUrl(),
+      form.forum_link.get_value('href'))
+
+  def test_thread_app_view_without_forum_has_no_forum_link(self):
+    """An empty default hides the field in the non-editable view."""
+    thread = self.portal.discussion_thread_module.newContent(
+      portal_type='Discussion Thread', title='orphan-thread')
+    self.tic()
+    self.assertEqual(
+      '', thread.DiscussionThread_viewProject.forum_link.get_value('default'))
 
   def test_bug_module_list_filter_offers_project_once(self):
     """The search panel lists search columns then domains: a source_project
@@ -958,6 +1034,16 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
   def test_bug_view_shows_the_type(self):
     field = self.portal.portal_skins.erp5_web_project.Bug_viewProject.my_resource
     self.assertEqual('Type', field.get_value('title'))
+
+  def test_bug_view_stores_unticked_tested(self):
+    """nexedi-erp5 requires tested to be stored to resolve an assigned bug."""
+    bug = self.portal.bug_module.newContent(portal_type='Bug')
+    self.assertFalse(bug.hasProperty('tested'))
+    field = bug.Bug_viewProject.my_tested
+    self.assertEqual('Tested?', field.get_value('title'))
+    self.portal.REQUEST.other['default_field_my_tested'] = '0'
+    bug.edit(tested=field.validate(self.portal.REQUEST))
+    self.assertTrue(bug.hasProperty('tested'))
 
   def test_new_bug_from_project_gets_its_type(self):
     bug_type = self.portal.portal_categories.bug_type
@@ -1172,6 +1258,33 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     result = self.portal.Base_filterProjectActions(
       actions={'workflow': workflow_action_list})
     self.assertEqual(workflow_action_list, result['workflow'])
+
+  def _createTestResult(self, project, title, publish=True, **kw):
+    test_result = self.portal.test_result_module.newContent(
+      portal_type='Test Result', title=title, source_project_value=project)
+    line = test_result.newContent(portal_type='Test Result Line')
+    line.start()
+    line.stop(test_count=5, **kw)
+    test_result.start()
+    test_result.stop()
+    if publish:
+      test_result.publishStopped()
+
+  def test_project_test_status_counts_last_published_result_of_each_suite(self):
+    project = self.portal.project_module.newContent(portal_type='Project')
+    project.validate()
+    self._createTestResult(project, 'Fixed.UnitTest-Master', failure_count=1)
+    self._createTestResult(project, 'Error.UnitTest-Master', error_count=1)
+    # creation dates are indexed with a precision of one second
+    time.sleep(2)
+    self._createTestResult(project, 'Fixed.UnitTest-Master')
+    self._createTestResult(project, 'Dev.UnitTest-Branch', publish=False,
+                           failure_count=1)
+    self.tic()
+    self.assertEqual(
+      {'total': 2, 'failed': 1},
+      json.loads(self.portal.ERP5Site_getProjectTestStatusData())[
+        project.getRelativeUrl()])
 
 def test_suite():
   suite = unittest.TestSuite()
