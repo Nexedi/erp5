@@ -55,6 +55,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
   def beforeTearDown(self):
     self.abort()
     for module in (self.portal.discussion_thread_module,
+                   self.portal.discussion_forum_module,
                    self.portal.bug_module):
       module.manage_delObjects(list(module.objectIds()))
     self.tic()
@@ -100,6 +101,22 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       self.assertIn('p.jio_key=%s' % forum.getRelativeUrl(), link)
       self.assertIn('n.jio_key=%s' % thread.getRelativeUrl(), link)
       self.assertIn('n.last_post=', link)
+
+  def test_app_reply_url_opens_the_reply_dialog(self):
+    """The router finds the dialog by action name, and p.* is where Cancel
+    goes back: the thread at the post."""
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.objectValues(portal_type='Discussion Post')
+    thread_url = thread.getRelativeUrl()
+    self.assertEqual(
+      '%s/#!display_erp5_dialog_with_history?p.jio_key=%s&p.page=form&'
+      'p.view=view&p.last_post=1&n.jio_key=%s&n.page=add_discussion_post'
+      % (self.portal.absolute_url(), thread_url, thread_url),
+      post.DiscussionPost_getAppReplyUrl())
+    self.assertIn('add_discussion_post',
+                  [x.getReference() for x in
+                   self.portal.portal_types['Discussion Thread']
+                       .getActionInformationList()])
 
   def test_rss_feed_link_targets_the_post_position(self):
     """Each item <link> carries the rank of its post in the thread, so it does
@@ -774,6 +791,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       field_my_source_decision_title='',
       field_my_bug_severity='',
       field_my_bug_priority='',
+      default_field_my_tested='0',
     ))
     bug.Bug_viewProject.validate_all_to_request(self.portal.REQUEST)
     self.assertEqual('edited', self.portal.REQUEST.get('my_description'))
@@ -876,6 +894,36 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
                      [field.getId() for field in form.get_fields_in_group('center')])
     self.assertEqual('rss-feed-thread', form.my_posts.get_value('title'))
 
+  def test_thread_app_view_links_to_its_forum(self):
+    """A thread opened from a direct link has no history: its view links to the
+    forum above the posts."""
+    action, = [x for x in self.portal.portal_types['Discussion Thread']
+                                   .getActionInformationList()
+               if x.getReference() == 'project_view']
+    self.assertIn('DiscussionThread_viewProject', action.getActionText())
+    forum, thread = self._createForumThreadWithPosts(n_posts=1)
+    forum.setTitle('Linked Forum')
+    form = thread.DiscussionThread_viewProject
+    self.assertEqual(['forum_link'],
+                     [field.getId() for field in form.get_fields_in_group('left')])
+    self.assertEqual(['my_posts'],
+                     [field.getId() for field in form.get_fields_in_group('center')])
+    self.assertEqual('rss-feed-thread', form.my_posts.get_value('title'))
+    self.assertNotEqual('', form.my_posts.get_value('default'))
+    self.assertEqual('Linked Forum', form.forum_link.get_value('default'))
+    self.assertEqual(
+      '#!push_history_stored_state?n.jio_key=%s&n.page=form&n.view=view'
+      % forum.getRelativeUrl(),
+      form.forum_link.get_value('href'))
+
+  def test_thread_app_view_without_forum_has_no_forum_link(self):
+    """An empty default hides the field in the non-editable view."""
+    thread = self.portal.discussion_thread_module.newContent(
+      portal_type='Discussion Thread', title='orphan-thread')
+    self.tic()
+    self.assertEqual(
+      '', thread.DiscussionThread_viewProject.forum_link.get_value('default'))
+
   def test_bug_module_list_filter_offers_project_once(self):
     """The search panel lists search columns then domains: a source_project
     domain titled "Project" would show next to the "Project" column."""
@@ -958,6 +1006,16 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
   def test_bug_view_shows_the_type(self):
     field = self.portal.portal_skins.erp5_web_project.Bug_viewProject.my_resource
     self.assertEqual('Type', field.get_value('title'))
+
+  def test_bug_view_stores_unticked_tested(self):
+    """nexedi-erp5 requires tested to be stored to resolve an assigned bug."""
+    bug = self.portal.bug_module.newContent(portal_type='Bug')
+    self.assertFalse(bug.hasProperty('tested'))
+    field = bug.Bug_viewProject.my_tested
+    self.assertEqual('Tested?', field.get_value('title'))
+    self.portal.REQUEST.other['default_field_my_tested'] = '0'
+    bug.edit(tested=field.validate(self.portal.REQUEST))
+    self.assertTrue(bug.hasProperty('tested'))
 
   def test_new_bug_from_project_gets_its_type(self):
     bug_type = self.portal.portal_categories.bug_type
