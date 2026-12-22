@@ -1051,6 +1051,36 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
                      [field.getId() for field in form.get_fields_in_group('center')])
     self.assertEqual('rss-feed-thread', form.my_posts.get_value('title'))
 
+  def test_thread_app_view_links_to_its_forum(self):
+    """A thread opened from a direct link has no history: its view links to the
+    forum above the posts."""
+    action, = [x for x in self.portal.portal_types['Discussion Thread']
+                                   .getActionInformationList()
+               if x.getReference() == 'project_view']
+    self.assertIn('DiscussionThread_viewProject', action.getActionText())
+    forum, thread = self._createForumThreadWithPosts(n_posts=1)
+    forum.setTitle('Linked Forum')
+    form = thread.DiscussionThread_viewProject
+    self.assertEqual(['forum_link'],
+                     [field.getId() for field in form.get_fields_in_group('left')])
+    self.assertEqual(['my_posts'],
+                     [field.getId() for field in form.get_fields_in_group('center')])
+    self.assertEqual('rss-feed-thread', form.my_posts.get_value('title'))
+    self.assertNotEqual('', form.my_posts.get_value('default'))
+    self.assertEqual('Linked Forum', form.forum_link.get_value('default'))
+    self.assertEqual(
+      '#!push_history_stored_state?n.jio_key=%s&n.page=form&n.view=view'
+      % forum.getRelativeUrl(),
+      form.forum_link.get_value('href'))
+
+  def test_thread_app_view_without_forum_has_no_forum_link(self):
+    """An empty default hides the field in the non-editable view."""
+    thread = self.portal.discussion_thread_module.newContent(
+      portal_type='Discussion Thread', title='orphan-thread')
+    self.tic()
+    self.assertEqual(
+      '', thread.DiscussionThread_viewProject.forum_link.get_value('default'))
+
   def test_bug_module_list_filter_offers_project_once(self):
     """The search panel lists search columns then domains: a source_project
     domain titled "Project" would show next to the "Project" column."""
