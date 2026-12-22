@@ -948,6 +948,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       field_my_source_decision_title='',
       field_my_bug_severity='',
       field_my_bug_priority='',
+      default_field_my_tested='0',
     ))
     bug.Bug_viewProject.validate_all_to_request(self.portal.REQUEST)
     self.assertEqual('edited', self.portal.REQUEST.get('my_description'))
@@ -1132,6 +1133,16 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
   def test_bug_view_shows_the_type(self):
     field = self.portal.portal_skins.erp5_web_project.Bug_viewProject.my_resource
     self.assertEqual('Type', field.get_value('title'))
+
+  def test_bug_view_stores_unticked_tested(self):
+    """nexedi-erp5 requires tested to be stored to resolve an assigned bug."""
+    bug = self.portal.bug_module.newContent(portal_type='Bug')
+    self.assertFalse(bug.hasProperty('tested'))
+    field = bug.Bug_viewProject.my_tested
+    self.assertEqual('Tested?', field.get_value('title'))
+    self.portal.REQUEST.other['default_field_my_tested'] = '0'
+    bug.edit(tested=field.validate(self.portal.REQUEST))
+    self.assertTrue(bug.hasProperty('tested'))
 
   def test_new_bug_from_project_gets_its_type(self):
     bug_type = self.portal.portal_categories.bug_type
