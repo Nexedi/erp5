@@ -624,7 +624,7 @@
       <dictionary>
         <item>
             <key> <string>_text</string> </key>
-            <value> <string>python: [(x, request.get(x)) for x in [\'ooo_import_spreadsheet_data\', \'temp_import_file_name\', \'import_file_line_script\']]</string> </value>
+            <value> <string>python: [(x, request.get(x)) for x in [\'ooo_import_spreadsheet_headers\', \'temp_import_file_name\', \'import_file_line_script\']]</string> </value>
         </item>
       </dictionary>
     </pickle>

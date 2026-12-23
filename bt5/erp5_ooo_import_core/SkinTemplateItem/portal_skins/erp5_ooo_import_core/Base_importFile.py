@@ -30,8 +30,13 @@ def getSpreadsheet(import_file):
   else:
     ooo_parser.openFromBytes(import_file)
 
-
   return ooo_parser.getSpreadsheetsMapping()
+
+def getSpreadsheetHeaderDict(spreadsheets):
+  header_dict = {}
+  for sheet_name, sheet_data in spreadsheets.items():
+    header_dict[sheet_name] = sheet_data[0] if sheet_data else []
+  return header_dict
 
 def cleanUid(uid):
   """method which clean an Uid"""
@@ -62,7 +67,7 @@ if len(listbox) == 0:
   session[temp_import_file_name] = temp_file
 
   return context.Base_renderForm(form_id="Base_viewFileImportMappingDialog", keep_items={
-    'ooo_import_spreadsheet_data': spreadsheets,
+    'ooo_import_spreadsheet_headers': getSpreadsheetHeaderDict(spreadsheets),
     'temp_import_file_name': temp_import_file_name,
     'import_file_line_script': import_file_line_script,
   }, REQUEST=request)
@@ -87,7 +92,7 @@ else:
 
   # Build the data mapping
   mapping = {}
-  request.set('ooo_import_spreadsheet_data', spreadsheets)
+  request.set('ooo_import_spreadsheet_headers', getSpreadsheetHeaderDict(spreadsheets))
 
   listbox_ordered_lines = context.Base_getSpreadsheetColumnNameList()
 

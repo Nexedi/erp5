@@ -7,16 +7,14 @@ request = context.REQUEST
 
 # Get spreadsheet data
 try:
-  spreadsheets = request['ooo_import_spreadsheet_data']
+  header_dict = request['ooo_import_spreadsheet_headers']
 except KeyError:
   return []
 
-for spreadsheet in spreadsheets.keys():
+for spreadsheet in sorted(header_dict.keys()):
   # In the case of empty spreadsheet do nothing
-  if spreadsheets[spreadsheet] not in (None, []):
-    column_name_list = spreadsheets[spreadsheet][0]
-
-    for column in column_name_list:
+  if header_dict[spreadsheet] not in (None, []):
+    for column in header_dict[spreadsheet]:
       safe_id = context.Base_getSafeIdFromString('%s%s' % (spreadsheet, column))
       num += 1
       # int_len is used to fill the uid of the created object like 0000001
