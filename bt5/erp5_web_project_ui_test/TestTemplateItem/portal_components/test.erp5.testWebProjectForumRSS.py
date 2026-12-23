@@ -57,6 +57,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
   def beforeTearDown(self):
     self.abort()
     for module in (self.portal.discussion_thread_module,
+                   self.portal.discussion_forum_module,
                    self.portal.bug_module):
       module.manage_delObjects(list(module.objectIds()))
     self.tic()
