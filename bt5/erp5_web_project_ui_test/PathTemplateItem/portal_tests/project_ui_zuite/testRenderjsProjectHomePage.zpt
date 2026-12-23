@@ -135,6 +135,7 @@
  <td></td>
 </tr>
 <!-- a link by reference opens a Web Page -->
+<tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/wait_for_activities" />
 <tr>
   <td>open</td>
   <td>${base_url}/web_site_module/project_management/#!push_history?n.page=project_redirector&amp;n.reference=test-linked-page</td>
@@ -146,6 +147,7 @@
   <td></td>
 </tr>
 <!-- a link to an unknown reference notifies the user -->
+<tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/wait_for_activities" />
 <tr>
   <td>open</td>
   <td>${base_url}/web_site_module/project_management/#!push_history?n.page=project_redirector&amp;n.reference=test-unknown-reference</td>
