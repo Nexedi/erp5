@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0"
+      xmlns:tal="http://xml.zope.org/namespaces/tal"
+      tal:define="dummy python: request.RESPONSE.setHeader('Content-Type', 'text/x-opml;; charset=utf-8');
+                  dummy python: request.RESPONSE.setHeader('Content-Disposition', 'attachment;; filename=project-forums.opml');
+                  now python: modules['DateTime'].DateTime().rfc822()">
+  <head>
+    <title>Project forums</title>
+    <dateCreated tal:content="now"></dateCreated>
+    <dateModified tal:content="now"></dateModified>
+  </head>
+  <body>
+    <outline text="Project forums">
+      <outline type="rss" version="RSS"
+               tal:repeat="outline here/WebSection_getForumFeedOutlineList"
+               tal:attributes="text outline/title;
+                               title outline/title;
+                               htmlUrl outline/html_url;
+                               xmlUrl outline/xml_url"/>
+    </outline>
+  </body>
+</opml>

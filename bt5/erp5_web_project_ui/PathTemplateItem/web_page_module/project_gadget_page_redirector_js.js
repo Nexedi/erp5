@@ -31,6 +31,7 @@
     .declareAcquiredMethod("redirect", "redirect")
     .declareAcquiredMethod("jio_allDocs", "jio_allDocs")
     .declareAcquiredMethod("notifySubmitted", "notifySubmitted")
+    .declareAcquiredMethod("translate", "translate")
 
     /////////////////////////////////////////////////////////////////
     // declared methods
@@ -39,7 +40,7 @@
     .declareMethod("render", function (options) {
       var gadget = this,
         type_list = ["Text", "File", "PDF", "Drawing",
-          "Presentation", "Spreadsheet"],
+          "Presentation", "Spreadsheet", "Web Page"],
         state_list = ["shared", "published", "released", "shared_alive",
           "published_alive", "released_alive"],
         portal_type_query = createMultipleSimpleOrQuery('portal_type', type_list),
@@ -70,7 +71,19 @@
               }
             });
           }
-          return gadget.redirect({command: 'history_previous', options: {}});
+          return gadget.translate("Document not found")
+            .push(function (message) {
+              return gadget.notifySubmitted({
+                message: message,
+                status: "error"
+              });
+            })
+            .push(function () {
+              return gadget.redirect({
+                command: 'history_previous',
+                options: {}
+              });
+            });
         });
     });
 

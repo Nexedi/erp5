@@ -28,6 +28,10 @@ if home_page:
                                 publication_section_value = publication_section,
                                 follow_up_value = project)
   home_page.publishAlive()
+  linked_page = module.newContent(portal_type = 'Web Page',
+                                  title = 'Linked Page',
+                                  reference = 'test-linked-page')
+  linked_page.publishAlive()
 
 if create_project_documents:
   project.setForumLinkUrlString("test-forum-link")
