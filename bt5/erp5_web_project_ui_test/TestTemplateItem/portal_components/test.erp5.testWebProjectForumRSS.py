@@ -103,6 +103,22 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       self.assertIn('n.jio_key=%s' % thread.getRelativeUrl(), link)
       self.assertIn('n.last_post=', link)
 
+  def test_app_reply_url_opens_the_reply_dialog(self):
+    """The router finds the dialog by action name, and p.* is where Cancel
+    goes back: the thread at the post."""
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.objectValues(portal_type='Discussion Post')
+    thread_url = thread.getRelativeUrl()
+    self.assertEqual(
+      '%s/#!display_erp5_dialog_with_history?p.jio_key=%s&p.page=form&'
+      'p.view=view&p.last_post=1&n.jio_key=%s&n.page=add_discussion_post'
+      % (self.portal.absolute_url(), thread_url, thread_url),
+      post.DiscussionPost_getAppReplyUrl())
+    self.assertIn('add_discussion_post',
+                  [x.getReference() for x in
+                   self.portal.portal_types['Discussion Thread']
+                       .getActionInformationList()])
+
   def test_rss_feed_link_targets_the_post_position(self):
     """Each item <link> carries the rank of its post in the thread, so it does
     not change when later posts arrive (readers would show them as unread)."""
