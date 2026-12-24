@@ -453,6 +453,28 @@
   <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_editor.html']//p[text()='Post 2']</td>
   <td></td>
 </tr>
+<!-- back to the forum from the thread link -->
+<tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/wait_for_activities" />
+<tr>
+  <td>open</td>
+  <td>${thread_url}</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//label[text()='Forum']/..//a[contains(@href, 'n.jio_key=discussion_forum_module/')]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>click</td>
+  <td>//label[text()='Forum']/..//a[contains(@href, 'n.jio_key=discussion_forum_module/')]</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_field_listbox.html']//table//a[text()='Thread 1']</td>
+  <td></td>
+</tr>
 </tbody></table>
 </body>
 </html>
