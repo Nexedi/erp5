@@ -84,6 +84,7 @@ class MailevaSOAPConnector(XMLObject):
     client = suds.client.Client(url=self.getTrackingLinkUrlString(), transport=authenticated)
     notification_dict = {}
     for notification in client.service.checkPendingNotifications("GENERAL"):
+      __traceback_info__ = notification
       notification_dict[notification.reqTrackId] = {
         "id" : notification.id,
         "reqId" : notification.reqId,
@@ -99,7 +100,7 @@ class MailevaSOAPConnector(XMLObject):
     return {
       "status": str(result.status),
       "notification_status": str(result.notificationStatus),
-      "detail": repr(result)
+      "detail": str(result)
     }
 
   def _generateAddressLineList(self, entity):
