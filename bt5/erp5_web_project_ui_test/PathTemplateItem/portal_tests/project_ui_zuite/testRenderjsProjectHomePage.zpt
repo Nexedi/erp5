@@ -150,7 +150,7 @@
 <tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/wait_for_activities" />
 <tr>
   <td>open</td>
-  <td>${base_url}/web_site_module/project_management/#!push_history?n.page=project_redirector&amp;n.reference=test-unknown-reference</td>
+  <td>${base_url}/web_site_module/project_management/#!push_history?p.jio_key=project_module&amp;p.page=form&amp;p.view=view&amp;n.page=project_redirector&amp;n.reference=test-unknown-reference</td>
   <td></td>
 </tr>
 <tal:block tal:define="notification_configuration python: {'class': 'error',
