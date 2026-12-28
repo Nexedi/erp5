@@ -28,6 +28,10 @@ if home_page:
                                 publication_section_value = publication_section,
                                 follow_up_value = project)
   home_page.publishAlive()
+  linked_page = module.newContent(portal_type = 'Web Page',
+                                  title = 'Linked Page',
+                                  reference = 'test-linked-page')
+  linked_page.publishAlive()
 
 if create_project_documents:
   project.setForumLinkUrlString("test-forum-link")
@@ -227,6 +231,13 @@ if create_project_documents:
                                     portal_type = 'Project',
                                     reference = draft_project)
 if forum:
+  # searching the forum of a thread fails if one of these categories is missing
+  for category_path in ('publication_section/forum', 'classification/collaborative/project'):
+    category = portal.portal_categories
+    for category_id in category_path.split('/'):
+      if category_id not in category.objectIds():
+        category.newContent(portal_type='Category', id=category_id)
+      category = category[category_id]
   multimembership_criterion_base_category_list = ['follow_up', 'publication_section', 'classification']
   membership_criterion_category_list = ['follow_up/' + project.getRelativeUrl(), 'publication_section/forum', 'classification/collaborative/project']
   module =  portal.getDefaultModule("Discussion Forum")
