@@ -6,7 +6,7 @@ served front-side on the project-app.
 portal = context.getPortalObject()
 base_url = portal.absolute_url()
 thread = context.getParentValue()
-forum = thread.DiscussionThread_getDiscussionForum()
+forum = context.DiscussionPost_getForum()
 if forum is None:
   return ''
 # Rank of this post in the thread reader order (creation_date ASC)
