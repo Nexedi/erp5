@@ -28,6 +28,10 @@ if home_page:
                                 publication_section_value = publication_section,
                                 follow_up_value = project)
   home_page.publishAlive()
+  linked_page = module.newContent(portal_type = 'Web Page',
+                                  title = 'Linked Page',
+                                  reference = 'test-linked-page')
+  linked_page.publishAlive()
 
 if create_project_documents:
   project.setForumLinkUrlString("test-forum-link")
@@ -185,6 +189,7 @@ if create_project_documents:
   test_result.fail()
   test_result = module.newContent(id = test_id + "-4",
                                   portal_type = 'Test Result',
+                                  title = 'Test.UnitTest-Master',
                                   source_project_value = project)
   test_result_line = test_result.newContent(id = "1",
                                             portal_type = 'Test Result Line',
@@ -194,6 +199,7 @@ if create_project_documents:
   time.sleep(5)
   test_result.start()
   test_result.stop()
+  test_result.publishStopped()
 
   # FAILED PROJECT
   module = portal.getDefaultModule('Project')
@@ -204,6 +210,7 @@ if create_project_documents:
   module = context.portal_catalog.getDefaultModule('Test Result')
   test_result = module.newContent(id = test_id + "-failed",
                                   portal_type = 'Test Result',
+                                  title = 'Test.UnitTest-Master',
                                   source_project_value = failed_project)
   test_result_line = test_result.newContent(id = "1",
                                             portal_type = 'Test Result Line',
@@ -212,7 +219,8 @@ if create_project_documents:
   test_result_line.stop(test_count=15, error_count=10, failure_count=10)
   time.sleep(5)
   test_result.start()
-  test_result.fail()
+  test_result.stop()
+  test_result.publishStopped()
 
   # EMPTY PROJECT
   module = portal.getDefaultModule('Project')
@@ -227,6 +235,13 @@ if create_project_documents:
                                     portal_type = 'Project',
                                     reference = draft_project)
 if forum:
+  # searching the forum of a thread fails if one of these categories is missing
+  for category_path in ('publication_section/forum', 'classification/collaborative/project'):
+    category = portal.portal_categories
+    for category_id in category_path.split('/'):
+      if category_id not in category.objectIds():
+        category.newContent(portal_type='Category', id=category_id)
+      category = category[category_id]
   multimembership_criterion_base_category_list = ['follow_up', 'publication_section', 'classification']
   membership_criterion_category_list = ['follow_up/' + project.getRelativeUrl(), 'publication_section/forum', 'classification/collaborative/project']
   module =  portal.getDefaultModule("Discussion Forum")
