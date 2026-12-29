@@ -22,10 +22,13 @@ decoupled case), so the deep-link is exercised here, where the provider is prese
 
 import json
 import os
+import time
 import unittest
 from collections import OrderedDict
 from xml.dom.minidom import parseString
 from DateTime import DateTime
+from six.moves.urllib.parse import parse_qs, urlparse
+from zExceptions import NotFound
 import Products.ERP5.tests
 from Products.ERP5Type.tests.ERP5TypeTestCase import ERP5TypeTestCase
 from Products.ERP5Type.tests.utils import FileUpload
@@ -55,6 +58,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
   def beforeTearDown(self):
     self.abort()
     for module in (self.portal.discussion_thread_module,
+                   self.portal.discussion_forum_module,
                    self.portal.bug_module):
       module.manage_delObjects(list(module.objectIds()))
     self.tic()
@@ -100,6 +104,22 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       self.assertIn('p.jio_key=%s' % forum.getRelativeUrl(), link)
       self.assertIn('n.jio_key=%s' % thread.getRelativeUrl(), link)
       self.assertIn('n.last_post=', link)
+
+  def test_app_reply_url_opens_the_reply_dialog(self):
+    """The router finds the dialog by action name, and p.* is where Cancel
+    goes back: the thread at the post."""
+    _, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.objectValues(portal_type='Discussion Post')
+    thread_url = thread.getRelativeUrl()
+    self.assertEqual(
+      '%s/#!display_erp5_dialog_with_history?p.jio_key=%s&p.page=form&'
+      'p.view=view&p.last_post=1&n.jio_key=%s&n.page=add_discussion_post'
+      % (self.portal.absolute_url(), thread_url, thread_url),
+      post.DiscussionPost_getAppReplyUrl())
+    self.assertIn('add_discussion_post',
+                  [x.getReference() for x in
+                   self.portal.portal_types['Discussion Thread']
+                       .getActionInformationList()])
 
   def test_rss_feed_link_targets_the_post_position(self):
     """Each item <link> carries the rank of its post in the thread, so it does
@@ -364,7 +384,9 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     field = forum.DiscussionForum_viewThreadProject.rss_link_gadget
     self.assertEqual(
       [('jio_key', self._getForumFeedSection().getRelativeUrl()),
-       ('url_script', 'WebSection_getForumFeedRssAccessUrlAsJSON')],
+       ('url_script', 'WebSection_getForumFeedRssAccessUrlAsJSON'),
+       ('opml_url', '%s/WebSection_viewForumFeedListAsOPML'
+                    % self._getForumFeedSection().absolute_url())],
       field.get_value('renderjs_extra'))
     self.assertEqual(token_id_list,
                      list(self.portal.access_token_module.objectIds()))
@@ -475,6 +497,32 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       self.assertIn('#!push_history_stored_state', link)
       self.assertIn('p.jio_key=%s&' % forum.getRelativeUrl(), link)
 
+  def _getForumFeedTitleDict(self):
+    doc = parseString(
+      self._getForumFeedSection().WebSection_viewLatestForumPostListAsRSS())
+    return {getSubnodeContent(x, 'guid'): getSubnodeContent(x, 'title')
+            for x in doc.getElementsByTagName('item')}
+
+  def test_forum_feed_rss_titles_start_with_the_forum(self):
+    """Items come from several forums: the title tells which one."""
+    expected_dict = {}
+    for forum_title in ('Forum A', 'Forum B & C'):
+      forum, thread = self._createForumThreadWithPosts(n_posts=1)
+      forum.setTitle(forum_title)
+      post, = thread.objectValues(portal_type='Discussion Post')
+      expected_dict[post.getRelativeUrl()] = '[%s] %s' % (
+        forum_title, post.getTitle())
+    self.tic()
+    self.assertEqual(expected_dict, self._getForumFeedTitleDict())
+
+  def test_forum_feed_rss_title_without_forum_is_the_post_title(self):
+    forum, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.objectValues(portal_type='Discussion Post')
+    self.portal.discussion_forum_module.manage_delObjects([forum.getId()])
+    self.tic()
+    self.assertEqual({post.getRelativeUrl(): post.getTitle()},
+                     self._getForumFeedTitleDict())
+
   def test_forum_feed_section_is_wired_to_forum_page_and_link_page(self):
     """The forum view field and the Web Section project_view action both name
     the section by its relative url; a rename on either side breaks the link
@@ -549,6 +597,176 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertIn('access_token=%s' % token.getId(), result['rss_url'])
     self.assertIn('access_token_secret=%s' % token.getReference(),
                   result['rss_url'])
+
+  def _createForum(self, title, publish=True):
+    forum = self.portal.discussion_forum_module.newContent(
+      portal_type='Discussion Forum', title=title)
+    if publish:
+      forum.publish()
+    self.tic()
+    return forum
+
+  def _hideFromNonManager(self, forum):
+    forum.manage_permission('View', ['Manager'], 0)
+    forum.reindexObject()
+    self.tic()
+
+  def _createTokenReader(self, login_reference):
+    """Non-Manager reader allowed to mint access tokens, as in production."""
+    person = self.portal.person_module.newContent(
+      portal_type='Person', reference='TESTP-%s' % login_reference)
+    person.manage_setLocalRoles(person.getUserId(), ['Auditor'])
+    person.newContent(portal_type='Assignment').open()
+    person.newContent(portal_type='ERP5 Login',
+                      reference=login_reference).validate()
+    self.portal.access_token_module.manage_addLocalRoles(
+      person.getUserId(), ['Author'])
+    self.tic()
+
+  def _getOpmlOutlineList(self):
+    """Feed outlines of the OPML export, after checking its OPML 2.0 frame."""
+    doc = parseString(
+      self._getForumFeedSection().WebSection_viewForumFeedListAsOPML())
+    opml = doc.documentElement
+    self.assertEqual('opml', opml.tagName)
+    self.assertEqual('2.0', opml.getAttribute('version'))
+    body, = opml.getElementsByTagName('body')
+    wrapper, = [x for x in body.childNodes if x.nodeType == x.ELEMENT_NODE]
+    self.assertEqual('Project forums', wrapper.getAttribute('text'))
+    return wrapper.getElementsByTagName('outline')
+
+  def test_forum_feed_forum_rss_serves_one_forum(self):
+    """The per-forum endpoint of the section renders the forum's own feed:
+    channel title and link are the forum's, items are only its posts."""
+    forum, thread = self._createForumThreadWithPosts(n_posts=2)
+    forum.setTitle('Per-forum feed forum')
+    self._createForumThreadWithPosts(n_posts=1)
+    doc = parseString(self._getForumFeedSection()
+                      .WebSection_viewDiscussionForumPostListAsRSS(
+                        forum=forum.getId()))
+    channel, = doc.getElementsByTagName('channel')
+    self.assertEqual('Per-forum feed forum', getSubnodeContent(channel, 'title'))
+    self.assertEqual(forum.absolute_url(), getSubnodeContent(channel, 'link'))
+    self.assertEqual(
+      sorted(x.getRelativeUrl() for x in thread.objectValues()),
+      sorted(getSubnodeContent(x, 'guid')
+             for x in doc.getElementsByTagName('item')))
+
+  def test_forum_feed_forum_rss_rejects_anything_but_a_forum_id(self):
+    """forum comes from the URL: an unknown id, an object the module would
+    acquire, or a catalog wildcard must not serve any feed."""
+    forum, _ = self._createForumThreadWithPosts(n_posts=1)
+    section = self._getForumFeedSection()
+    for value in ('not-a-forum', 'portal_skins', '%', forum.getId() + '%'):
+      self.assertRaises(NotFound,
+                        section.WebSection_viewDiscussionForumPostListAsRSS,
+                        forum=value)
+
+  def test_forum_feed_forum_rss_hides_an_unreadable_forum(self):
+    """The forum is looked up with the reader's own security."""
+    forum = self._createForum('Hidden per-forum feed forum')
+    self._hideFromNonManager(forum)
+    self._createTokenReader('forum-rss-hidden-reader')
+    self.loginByUserName('forum-rss-hidden-reader')
+    try:
+      self.assertRaises(NotFound,
+                        self._getForumFeedSection()
+                          .WebSection_viewDiscussionForumPostListAsRSS,
+                        forum=forum.getId())
+    finally:
+      self.login()
+
+  def test_forum_feed_opml_lists_the_readable_forums(self):
+    """One rss outline per forum the reader can read; a forum hidden from
+    them or not published is left out."""
+    shown = self._createForum('OPML shown forum')
+    hidden = self._createForum('OPML hidden forum')
+    self._hideFromNonManager(hidden)
+    draft = self._createForum('OPML draft forum', publish=False)
+    self._createTokenReader('opml-reader')
+    self.loginByUserName('opml-reader')
+    try:
+      outline_list = self._getOpmlOutlineList()
+    finally:
+      self.login()
+    title_list = [x.getAttribute('title') for x in outline_list]
+    self.assertNotIn(hidden.getTitle(), title_list)
+    self.assertNotIn(draft.getTitle(), title_list)
+    outline, = [x for x in outline_list
+                if x.getAttribute('title') == shown.getTitle()]
+    self.assertEqual(shown.getTitle(), outline.getAttribute('text'))
+    self.assertEqual('rss', outline.getAttribute('type'))
+    self.assertEqual('RSS', outline.getAttribute('version'))
+    self.assertEqual(
+      '%s/#/%s' % (self.portal.absolute_url(), shown.getRelativeUrl()),
+      outline.getAttribute('htmlUrl'))
+    query = parse_qs(urlparse(outline.getAttribute('xmlUrl')).query)
+    self.assertEqual([shown.getId()], query['forum'])
+
+  def test_forum_feed_opml_shares_one_access_token(self):
+    """The export mints a single token, bound to the per-forum endpoint path:
+    the query string is not part of the bound url, so every xmlUrl
+    authenticates whatever forum it names."""
+    self._createForum('OPML token forum A')
+    self._createForum('OPML token forum B')
+    token_module = self.portal.access_token_module
+    existing_token_id_list = list(token_module.objectIds())
+    self._createTokenReader('opml-token-reader')
+    self.loginByUserName('opml-token-reader')
+    try:
+      outline_list = self._getOpmlOutlineList()
+    finally:
+      self.login()
+    token, = [x for x in token_module.objectValues()
+              if x.getId() not in existing_token_id_list]
+    self.assertEqual(
+      '%s/WebSection_viewDiscussionForumPostListAsRSS'
+      % self._getForumFeedSection().absolute_url(),
+      token.getUrlString())
+    self.assertTrue(len(outline_list) >= 2)
+    for outline in outline_list:
+      xml_url = outline.getAttribute('xmlUrl')
+      self.assertTrue(xml_url.startswith(token.getUrlString() + '?'))
+      query = parse_qs(urlparse(xml_url).query)
+      self.assertEqual([token.getId()], query['access_token'])
+      self.assertEqual([token.getReference()], query['access_token_secret'])
+
+  def test_forum_feed_opml_escapes_forum_titles(self):
+    """Titles and urls are attribute values: XML metacharacters in a forum
+    title must come back intact instead of breaking the file."""
+    forum = self._createForum('R&D <forum> "quoted"')
+    self.assertIn(forum.getTitle(),
+                  [x.getAttribute('text') for x in self._getOpmlOutlineList()])
+
+  def test_forum_feed_opml_is_served_as_a_download(self):
+    self._getForumFeedSection().WebSection_viewForumFeedListAsOPML()
+    response = self.portal.REQUEST.RESPONSE
+    self.assertEqual('text/x-opml; charset=utf-8',
+                     response.getHeader('Content-Type'))
+    self.assertEqual('attachment; filename=project-forums.opml',
+                     response.getHeader('Content-Disposition'))
+
+  def test_forum_view_offers_the_opml_export(self):
+    """The export is a download link drawn by the all-forums RSS gadget, only
+    on the forum page: the field hands the gadget the OPML url, and rendering
+    it creates no token."""
+    forum = self._createForum('OPML link forum')
+    form = self.portal.portal_skins.erp5_web_project \
+               .DiscussionForum_viewThreadProject
+    self.assertEqual(['rss_link_gadget'],
+                     [x.getId() for x in form.get_fields_in_group('left')])
+    token_id_list = list(self.portal.access_token_module.objectIds())
+    field = forum.DiscussionForum_viewThreadProject.rss_link_gadget
+    self.assertIn(
+      ('opml_url', '%s/WebSection_viewForumFeedListAsOPML'
+                   % self._getForumFeedSection().absolute_url()),
+      field.get_value('renderjs_extra'))
+    self.assertEqual(token_id_list,
+                     list(self.portal.access_token_module.objectIds()))
+    section_field = self._getForumFeedSection() \
+                        .WebSection_viewForumFeedProject.rss_link_gadget
+    self.assertNotIn('opml_url',
+                     dict(section_field.get_value('renderjs_extra')))
 
   def test_bug_line_without_content_shows_its_title(self):
     """Confirming a bug without comment adds an empty text/plain Bug Line;
@@ -774,6 +992,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       field_my_source_decision_title='',
       field_my_bug_severity='',
       field_my_bug_priority='',
+      default_field_my_tested='0',
     ))
     bug.Bug_viewProject.validate_all_to_request(self.portal.REQUEST)
     self.assertEqual('edited', self.portal.REQUEST.get('my_description'))
@@ -831,6 +1050,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     image, = line.contentValues()
     self.assertEqual([{'title': 'erp5_logo_small.png',
                        'url': image.File_getDownloadUrl(),
+                       'relative_url': image.getRelativeUrl(),
                        'content_type': 'Image'}],
                      line.BugLine_getAttachmentList())
 
@@ -875,6 +1095,36 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     self.assertEqual(['my_posts'],
                      [field.getId() for field in form.get_fields_in_group('center')])
     self.assertEqual('rss-feed-thread', form.my_posts.get_value('title'))
+
+  def test_thread_app_view_links_to_its_forum(self):
+    """A thread opened from a direct link has no history: its view links to the
+    forum above the posts."""
+    action, = [x for x in self.portal.portal_types['Discussion Thread']
+                                   .getActionInformationList()
+               if x.getReference() == 'project_view']
+    self.assertIn('DiscussionThread_viewProject', action.getActionText())
+    forum, thread = self._createForumThreadWithPosts(n_posts=1)
+    forum.setTitle('Linked Forum')
+    form = thread.DiscussionThread_viewProject
+    self.assertEqual(['forum_link'],
+                     [field.getId() for field in form.get_fields_in_group('left')])
+    self.assertEqual(['my_posts'],
+                     [field.getId() for field in form.get_fields_in_group('center')])
+    self.assertEqual('rss-feed-thread', form.my_posts.get_value('title'))
+    self.assertNotEqual('', form.my_posts.get_value('default'))
+    self.assertEqual('Linked Forum', form.forum_link.get_value('default'))
+    self.assertEqual(
+      '#!push_history_stored_state?n.jio_key=%s&n.page=form&n.view=view'
+      % forum.getRelativeUrl(),
+      form.forum_link.get_value('href'))
+
+  def test_thread_app_view_without_forum_has_no_forum_link(self):
+    """An empty default hides the field in the non-editable view."""
+    thread = self.portal.discussion_thread_module.newContent(
+      portal_type='Discussion Thread', title='orphan-thread')
+    self.tic()
+    self.assertEqual(
+      '', thread.DiscussionThread_viewProject.forum_link.get_value('default'))
 
   def test_bug_module_list_filter_offers_project_once(self):
     """The search panel lists search columns then domains: a source_project
@@ -958,6 +1208,16 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
   def test_bug_view_shows_the_type(self):
     field = self.portal.portal_skins.erp5_web_project.Bug_viewProject.my_resource
     self.assertEqual('Type', field.get_value('title'))
+
+  def test_bug_view_stores_unticked_tested(self):
+    """nexedi-erp5 requires tested to be stored to resolve an assigned bug."""
+    bug = self.portal.bug_module.newContent(portal_type='Bug')
+    self.assertFalse(bug.hasProperty('tested'))
+    field = bug.Bug_viewProject.my_tested
+    self.assertEqual('Tested?', field.get_value('title'))
+    self.portal.REQUEST.other['default_field_my_tested'] = '0'
+    bug.edit(tested=field.validate(self.portal.REQUEST))
+    self.assertTrue(bug.hasProperty('tested'))
 
   def test_new_bug_from_project_gets_its_type(self):
     bug_type = self.portal.portal_categories.bug_type
@@ -1172,6 +1432,33 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     result = self.portal.Base_filterProjectActions(
       actions={'workflow': workflow_action_list})
     self.assertEqual(workflow_action_list, result['workflow'])
+
+  def _createTestResult(self, project, title, publish=True, **kw):
+    test_result = self.portal.test_result_module.newContent(
+      portal_type='Test Result', title=title, source_project_value=project)
+    line = test_result.newContent(portal_type='Test Result Line')
+    line.start()
+    line.stop(test_count=5, **kw)
+    test_result.start()
+    test_result.stop()
+    if publish:
+      test_result.publishStopped()
+
+  def test_project_test_status_counts_last_published_result_of_each_suite(self):
+    project = self.portal.project_module.newContent(portal_type='Project')
+    project.validate()
+    self._createTestResult(project, 'Fixed.UnitTest-Master', failure_count=1)
+    self._createTestResult(project, 'Error.UnitTest-Master', error_count=1)
+    # creation dates are indexed with a precision of one second
+    time.sleep(2)
+    self._createTestResult(project, 'Fixed.UnitTest-Master')
+    self._createTestResult(project, 'Dev.UnitTest-Branch', publish=False,
+                           failure_count=1)
+    self.tic()
+    self.assertEqual(
+      {'total': 2, 'failed': 1},
+      json.loads(self.portal.ERP5Site_getProjectTestStatusData())[
+        project.getRelativeUrl()])
 
 def test_suite():
   suite = unittest.TestSuite()
