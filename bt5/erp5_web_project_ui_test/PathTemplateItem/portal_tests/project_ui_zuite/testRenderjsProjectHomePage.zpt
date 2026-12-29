@@ -134,6 +134,29 @@
  <td>//a[text()='Edit Project Page']</td>
  <td></td>
 </tr>
+<!-- a link by reference opens a Web Page -->
+<tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/wait_for_activities" />
+<tr>
+  <td>open</td>
+  <td>${base_url}/web_site_module/project_management/#!push_history?n.page=project_redirector&amp;n.reference=test-linked-page</td>
+  <td></td>
+</tr>
+<tr>
+  <td>waitForElementPresent</td>
+  <td>//div[@data-gadget-url='${base_url}/web_site_module/project_management/gadget_erp5_header.html']//a[@data-i18n='Web Page: Linked Page']</td>
+  <td></td>
+</tr>
+<!-- a link to an unknown reference notifies the user -->
+<tal:block metal:use-macro="here/Zuite_CommonTemplate/macros/wait_for_activities" />
+<tr>
+  <td>open</td>
+  <td>${base_url}/web_site_module/project_management/#!push_history?p.jio_key=project_module&amp;p.page=form&amp;p.view=view&amp;n.page=project_redirector&amp;n.reference=test-unknown-reference</td>
+  <td></td>
+</tr>
+<tal:block tal:define="notification_configuration python: {'class': 'error',
+                                                           'text': 'Document not found'}">
+  <tal:block metal:use-macro="here/Zuite_CommonTemplateForRenderjsUi/macros/wait_for_notification" />
+</tal:block>
 </tbody></table>
 </body>
 </html>
