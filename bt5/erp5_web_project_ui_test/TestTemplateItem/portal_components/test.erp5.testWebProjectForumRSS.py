@@ -492,6 +492,32 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
       self.assertIn('#!push_history_stored_state', link)
       self.assertIn('p.jio_key=%s&' % forum.getRelativeUrl(), link)
 
+  def _getForumFeedTitleDict(self):
+    doc = parseString(
+      self._getForumFeedSection().WebSection_viewLatestForumPostListAsRSS())
+    return {getSubnodeContent(x, 'guid'): getSubnodeContent(x, 'title')
+            for x in doc.getElementsByTagName('item')}
+
+  def test_forum_feed_rss_titles_start_with_the_forum(self):
+    """Items come from several forums: the title tells which one."""
+    expected_dict = {}
+    for forum_title in ('Forum A', 'Forum B & C'):
+      forum, thread = self._createForumThreadWithPosts(n_posts=1)
+      forum.setTitle(forum_title)
+      post, = thread.objectValues(portal_type='Discussion Post')
+      expected_dict[post.getRelativeUrl()] = '[%s] %s' % (
+        forum_title, post.getTitle())
+    self.tic()
+    self.assertEqual(expected_dict, self._getForumFeedTitleDict())
+
+  def test_forum_feed_rss_title_without_forum_is_the_post_title(self):
+    forum, thread = self._createForumThreadWithPosts(n_posts=1)
+    post, = thread.objectValues(portal_type='Discussion Post')
+    self.portal.discussion_forum_module.manage_delObjects([forum.getId()])
+    self.tic()
+    self.assertEqual({post.getRelativeUrl(): post.getTitle()},
+                     self._getForumFeedTitleDict())
+
   def test_forum_feed_section_is_wired_to_forum_page_and_link_page(self):
     """The forum view field and the Web Section project_view action both name
     the section by its relative url; a rename on either side breaks the link
