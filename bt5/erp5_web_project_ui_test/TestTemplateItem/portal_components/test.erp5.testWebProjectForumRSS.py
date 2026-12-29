@@ -1049,6 +1049,7 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     image, = line.contentValues()
     self.assertEqual([{'title': 'erp5_logo_small.png',
                        'url': image.File_getDownloadUrl(),
+                       'relative_url': image.getRelativeUrl(),
                        'content_type': 'Image'}],
                      line.BugLine_getAttachmentList())
 
