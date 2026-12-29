@@ -83,6 +83,7 @@
                         <string>listbox_link</string>
                         <string>listbox_description</string>
                         <string>listbox_guid</string>
+                        <string>listbox_title</string>
                       </list>
                     </value>
                 </item>
