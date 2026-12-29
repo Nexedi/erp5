@@ -22,6 +22,7 @@ decoupled case), so the deep-link is exercised here, where the provider is prese
 
 import json
 import os
+import time
 import unittest
 from collections import OrderedDict
 from xml.dom.minidom import parseString
@@ -1257,6 +1258,33 @@ class TestWebProjectForumRSS(ERP5TypeTestCase):
     result = self.portal.Base_filterProjectActions(
       actions={'workflow': workflow_action_list})
     self.assertEqual(workflow_action_list, result['workflow'])
+
+  def _createTestResult(self, project, title, publish=True, **kw):
+    test_result = self.portal.test_result_module.newContent(
+      portal_type='Test Result', title=title, source_project_value=project)
+    line = test_result.newContent(portal_type='Test Result Line')
+    line.start()
+    line.stop(test_count=5, **kw)
+    test_result.start()
+    test_result.stop()
+    if publish:
+      test_result.publishStopped()
+
+  def test_project_test_status_counts_last_published_result_of_each_suite(self):
+    project = self.portal.project_module.newContent(portal_type='Project')
+    project.validate()
+    self._createTestResult(project, 'Fixed.UnitTest-Master', failure_count=1)
+    self._createTestResult(project, 'Error.UnitTest-Master', error_count=1)
+    # creation dates are indexed with a precision of one second
+    time.sleep(2)
+    self._createTestResult(project, 'Fixed.UnitTest-Master')
+    self._createTestResult(project, 'Dev.UnitTest-Branch', publish=False,
+                           failure_count=1)
+    self.tic()
+    self.assertEqual(
+      {'total': 2, 'failed': 1},
+      json.loads(self.portal.ERP5Site_getProjectTestStatusData())[
+        project.getRelativeUrl()])
 
 def test_suite():
   suite = unittest.TestSuite()
