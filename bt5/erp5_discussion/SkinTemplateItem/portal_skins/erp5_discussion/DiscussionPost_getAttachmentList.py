@@ -7,5 +7,6 @@ result = []
 for successor in context.getSuccessorValueList():
   result.append({'title': successor.getTitle(),
                  'url': successor.File_getDownloadUrl(),
+                 'relative_url': successor.getRelativeUrl(),
                  'content_type': successor.getPortalType()})
 return result
