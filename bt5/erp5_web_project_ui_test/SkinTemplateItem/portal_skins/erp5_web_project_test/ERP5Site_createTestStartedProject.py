@@ -189,6 +189,7 @@ if create_project_documents:
   test_result.fail()
   test_result = module.newContent(id = test_id + "-4",
                                   portal_type = 'Test Result',
+                                  title = 'Test.UnitTest-Master',
                                   source_project_value = project)
   test_result_line = test_result.newContent(id = "1",
                                             portal_type = 'Test Result Line',
@@ -198,6 +199,7 @@ if create_project_documents:
   time.sleep(5)
   test_result.start()
   test_result.stop()
+  test_result.publishStopped()
 
   # FAILED PROJECT
   module = portal.getDefaultModule('Project')
@@ -208,6 +210,7 @@ if create_project_documents:
   module = context.portal_catalog.getDefaultModule('Test Result')
   test_result = module.newContent(id = test_id + "-failed",
                                   portal_type = 'Test Result',
+                                  title = 'Test.UnitTest-Master',
                                   source_project_value = failed_project)
   test_result_line = test_result.newContent(id = "1",
                                             portal_type = 'Test Result Line',
@@ -216,7 +219,8 @@ if create_project_documents:
   test_result_line.stop(test_count=15, error_count=10, failure_count=10)
   time.sleep(5)
   test_result.start()
-  test_result.fail()
+  test_result.stop()
+  test_result.publishStopped()
 
   # EMPTY PROJECT
   module = portal.getDefaultModule('Project')

@@ -119,6 +119,11 @@
     <td></td>
   </tr>
   <tr>
+    <td>waitForElementPresent</td>
+    <td>//div[@class='front-project-list']//div[@class='project-line']//span[contains(@id, 'empty-project') and contains(@id, 'Test-Result') and contains(@id, '-total') and text()='N/A']</td>
+    <td></td>
+  </tr>
+  <tr>
     <td>assertElementPresent</td>
     <td>//div[@class='front-project-list']//div[@class='project-line']//span[@class='ui-hidden' and contains(@id, 'empty-project') and contains(@id, 'Test-Result') and contains(@id, '-number')]</td>
     <td></td>
@@ -216,7 +221,7 @@
   </tr>
   <tr>
     <td>assertElementPresent</td>
-    <td>//div[@class='front-project-list']//div[@class='project-line']//span[contains(@id, 'test-project-documents') and contains(@id, 'Test-Result') and contains(@id, '-total') and text()='20']</td>
+    <td>//div[@class='front-project-list']//div[@class='project-line']//span[contains(@id, 'test-project-documents') and contains(@id, 'Test-Result') and contains(@id, '-total') and text()='1']</td>
     <td></td>
   </tr>
   <tr>
