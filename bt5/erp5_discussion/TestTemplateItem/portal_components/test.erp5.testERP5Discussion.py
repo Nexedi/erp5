@@ -193,6 +193,8 @@ class TestERP5Discussion(DocumentUploadTestCase):
     attachment_list = discussion_post.DiscussionPost_getAttachmentList()
     self.assertEqual(discussion_thread.getValidationState(), 'shared')
     self.assertEqual(1, len(attachment_list))
+    self.assertEqual(discussion_post.getSuccessor(),
+                     attachment_list[0]['relative_url'])
 
   def test_05_createDiscussionThread_webSectionBackwardCompatibility(self):
     """
