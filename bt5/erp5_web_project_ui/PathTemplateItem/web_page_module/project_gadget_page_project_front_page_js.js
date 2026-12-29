@@ -428,7 +428,7 @@
                                 [["delivery.start_date", "descending"]],
                                 ["title", "delivery.start_date", "source_title", "translated_simulation_state_title"],
                                 createProjectQuery(project_list[i].id,
-                                                   [["selection_domain_state_task_report_domain", "confirmed"]]))
+                                                   [["selection_domain_state_task_report_domain", "ongoing"]]))
           );
           bug_url_list.push(
             getUrlParameterDict('bug_module',
