@@ -16,6 +16,7 @@
     FORUM_LINK_TYPE = "link",
     OUTDATED_LABEL = "out of date",
     FAILED_LABEL = "failed",
+    NOT_AVAILABLE_LABEL = "N/A",
     TEST_RESULT_PORTAL_TYPE = "Test Result",
     QUERY_LIMIT = 100000,
     SUPERVISOR_FIELD_TITLE = "Supervisor",
@@ -576,6 +577,7 @@
     })
 
     .declareJob("detachRenderTestResultInfo", function () {
+      var gadget = this;
       return new RSVP.Queue()
         .push(function () {
           return jIO.util.ajax({
@@ -584,17 +586,22 @@
           });
         })
         .push(function (result) {
-          var project_id,
-            project_test_status_dict;
-          project_test_status_dict = JSON.parse(result.target.response);
-          for (project_id in project_test_status_dict) {
-            if (project_test_status_dict.hasOwnProperty(project_id)) {
-              renderProjectLine(project_id,
+          var project_test_status_dict = JSON.parse(result.target.response);
+          gadget.state.project_list.forEach(function (project) {
+            var project_test_status = project_test_status_dict[project.id],
+              total_span = document.querySelector(
+                getProjectHtlmElementId(project.id, TEST_RESULT_PORTAL_TYPE,
+                                        TOTAL_SPAN, true)
+              );
+            if (project_test_status) {
+              renderProjectLine(project.id,
                                 TEST_RESULT_PORTAL_TYPE,
-                                parseInt(project_test_status_dict[project_id].all_tests, RADIX),
-                                parseInt(project_test_status_dict[project_id].failures, RADIX));
+                                project_test_status.total,
+                                project_test_status.failed);
+            } else if (total_span) {
+              total_span.textContent = NOT_AVAILABLE_LABEL;
             }
-          }
+          });
         });
     })
 
