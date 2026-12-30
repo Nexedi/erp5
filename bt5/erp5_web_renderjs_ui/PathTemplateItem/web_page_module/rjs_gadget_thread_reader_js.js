@@ -127,6 +127,43 @@
     }
   }
 
+  function getAttachmentCommandList(gadget, row_list) {
+    var command_list = [];
+    row_list.slice(0, gadget.state.lines).forEach(function (entry) {
+      (entry.value[gadget.state.attachment_column] || []).forEach(
+        function (attachment) {
+          if (attachment.relative_url) {
+            command_list.push({
+              command: 'push_history',
+              options: {jio_key: attachment.relative_url}
+            });
+          }
+        }
+      );
+    });
+    return command_list;
+  }
+
+  function createAttachmentElement(attachment, document_url) {
+    var download_dict = {
+        text: attachment.title,
+        href: attachment.url,
+        download: attachment.title
+      },
+      content_type = ' (' +
+        (attachment.content_type || 'application/octet-stream') + ')';
+
+    if (!document_url) {
+      return domsugar('li', [domsugar('a', download_dict), content_type]);
+    }
+    download_dict.text = 'Download';
+    return domsugar('li', [
+      domsugar('a', {text: attachment.title, href: document_url}),
+      content_type + ' ',
+      domsugar('a', download_dict)
+    ]);
+  }
+
   rJS(window)
     //////////////////////////////////////////////
     // acquired method
@@ -258,6 +295,9 @@
               });
           })),
           url_list: gadget.getUrlForList(pagination_command_list),
+          attachment_url_list: gadget.getUrlForList(
+            getAttachmentCommandList(gadget, allDocs_result.data.rows)
+          ),
           // Same link as a listbox line, so the post page can browse its siblings
           post_url_list: gadget.state.post_link ? gadget.getUrlForList(
             allDocs_result.data.rows.map(function (entry, i) {
@@ -314,16 +354,11 @@
 
                 for (j = 0; j < attachment_list.length; j += 1) {
                   attachment_element_list.push(
-                    domsugar('li', [
-                      domsugar('a', {
-                        text: attachment_list[j].title,
-                        href: attachment_list[j].url,
-                        download: attachment_list[j].title
-                      }),
-                      ' (',
-                      attachment_list[j].content_type || 'application/octet-stream',
-                      ')'
-                    ])
+                    createAttachmentElement(
+                      attachment_list[j],
+                      attachment_list[j].relative_url ?
+                          result_dict.attachment_url_list.shift() : undefined
+                    )
                   );
                 }
 

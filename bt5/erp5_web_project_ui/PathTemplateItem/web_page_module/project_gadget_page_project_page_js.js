@@ -330,7 +330,7 @@ SimpleQuery, ComplexQuery, Query, domsugar*/
                                 ["title", "delivery.start_date", "source_title",
                                  "translated_simulation_state_title"],
                                 createProjectQuery(modification_dict.jio_key,
-                                                   [["selection_domain_state_task_report_domain", "confirmed"]])),
+                                                   [["selection_domain_state_task_report_domain", "ongoing"]])),
             getUrlParameterDict('test_result_module',
                                 'view',
                                 [["delivery.start_date", "descending"]],
