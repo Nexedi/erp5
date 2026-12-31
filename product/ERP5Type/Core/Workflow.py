@@ -37,6 +37,7 @@ from AccessControl import getSecurityManager
 from Products.PageTemplates.Expressions import getEngine
 from six import reraise
 import six
+from Products.ERP5Type.TransactionalVariable import getTransactionalVariable
 
 def createExpressionContext(sci):
     '''
@@ -386,17 +387,30 @@ class Workflow(XMLObject):
         permission_roles_tuple_list = getattr(ob, '__ac_permissions__', ())
         # permission_roles_tuple_list: [(permission1, (roleA, roleB)), ...]
         permission_roles_dict = {p[0]: p[1] for p in permission_roles_tuple_list}
-        def gather_permission_dict(klass, result):
-          for base in klass.__bases__:
-            if '__ac_permissions__' in base.__dict__:
-              for p in base.__ac_permissions__:
-                name=p[0]
-                if name in result:
-                  continue
-                result[name] = ()
-            gather_permission_dict(base, result)
-          return result
-        permission_roles_dict = gather_permission_dict(ob.__class__, permission_roles_dict)
+        # Gather inherited permission names from the class hierarchy of
+        # ob. This only depends on ob.__class__, which cannot change
+        # within a transaction, so cache it per class instead of
+        # re-walking the whole hierarchy on every role update.
+        cache = getTransactionalVariable().setdefault(
+          'workflowInheritedPermissionNameList', {})
+        inherited_name_list = cache.get(ob.__class__)
+        if inherited_name_list is None:
+          inherited_name_dict = {}
+          def gather_permission_dict(klass, seen):
+            if klass in seen:
+              return
+            seen.add(klass)
+            for base in klass.__bases__:
+              if '__ac_permissions__' in base.__dict__:
+                for p in base.__ac_permissions__:
+                  inherited_name_dict.setdefault(p[0], ())
+              gather_permission_dict(base, seen)
+          gather_permission_dict(ob.__class__, set())
+          inherited_name_list = tuple(inherited_name_dict)
+          cache[ob.__class__] = inherited_name_list
+        for name in inherited_name_list:
+          if name not in permission_roles_dict:
+            permission_roles_dict[name] = ()
         if hasattr(ob, '_subobject_permissions'):
           for p in ob._subobject_permissions():
             permission_name=p[0]
@@ -417,7 +431,8 @@ class Workflow(XMLObject):
     # Be careful, permissions_roles should not change from list to tuple or
     # vice-versa (in modifyRolesForPermission, list means acquire roles, tuple
     # means do not acquire)
-    if state is not None and self.getWorkflowManagedPermissionList():
+    workflow_managed_permission_list = self.getWorkflowManagedPermissionList()
+    if state is not None and workflow_managed_permission_list:
       # apply expensive operations out of the loop (see below), for the other
       # workflow associated to object ob
       for other_workflow in tool.getWorkflowValueListFor(ob):
@@ -430,13 +445,15 @@ class Workflow(XMLObject):
           other_state_permission_role_list_dict = other_state.getStatePermissionRoleListDict()
           if other_state_permission_role_list_dict:
             other_data_list.append(
-              (other_workflow, other_state, other_state_permission_role_list_dict,)
+              (other_workflow, other_state,
+               other_state_permission_role_list_dict,
+               set(other_workflow.getWorkflowManagedPermissionList()),)
             )
 
       # take care of the current state of ob for this workflow (self)
       state_permission_role_list_dict = state.getStatePermissionRoleListDict()
       acquired_permission_list = state.getAcquirePermissionList()
-      for permission in self.getWorkflowManagedPermissionList():
+      for permission in workflow_managed_permission_list:
         default_roles = []
         role_type = list
         other_role_type_list = []
@@ -451,10 +468,11 @@ class Workflow(XMLObject):
           roles = set(roles)
           # in every other workflow activated on the current object, get the
           # roles associated to permission; in case of role defined
-          for (other_workflow, other_state, other_state_permission_role_list_dict) \
+          for (other_workflow, other_state, other_state_permission_role_list_dict,
+               other_managed_permission_set) \
           in other_data_list:
             other_acquired_permission_list = other_state.getAcquirePermissionList()
-            if permission in other_workflow.getWorkflowManagedPermissionList():
+            if permission in other_managed_permission_set:
               other_roles = other_state_permission_role_list_dict.get(permission, default_roles)
               if other_acquired_permission_list is _marker: # compatibility with DCWorkflow
                 other_role_type_list.append(type(other_roles))
