@@ -748,7 +748,43 @@ class Workflow(XMLObject):
   security.declareProtected(Permissions.AccessContentsInformation,
                             'getVariableValueList')
   def getVariableValueList(self):
-    return self.objectValues(portal_type="Workflow Variable")
+    # objectValues() scans the whole workflow folder on every call,
+    # and this is called on every transition execution. Cache the
+    # result for the current transaction; it is only used while this
+    # workflow is unchanged in the transaction (adding/removing a
+    # variable modifies the workflow folder), so edits are never
+    # hidden by the cache.
+    cache = getTransactionalVariable().setdefault(
+      'workflowVariableValueListCache', {})
+    aq_self = aq_base(self)
+    serial = getattr(aq_self, '_p_serial', None)
+    cached = cache.get(aq_self)
+    if cached is not None and serial is not None \
+       and serial == cached[0] and not aq_self._p_changed:
+      return list(cached[1])
+    variable_list = self.objectValues(portal_type="Workflow Variable")
+    if serial is not None and not aq_self._p_changed:
+      cache[aq_self] = (serial, tuple(variable_list))
+    return variable_list
+
+  def _getTransitionExpressionDict(self, tdef):
+    """Return {variable id: expression} for a transition's variables,
+    cached per transaction like getVariableValueList."""
+    cache = getTransactionalVariable().setdefault(
+      'workflowTransitionExpressionDictCache', {})
+    aq_tdef = aq_base(tdef)
+    serial = getattr(aq_tdef, '_p_serial', None)
+    cached = cache.get(aq_tdef)
+    if cached is not None and serial is not None \
+       and serial == cached[0] and not aq_tdef._p_changed:
+      return cached[1]
+    expression_dict = {
+      variable.getCausalityId(): variable.getVariableDefaultExpressionInstance()
+      for variable in tdef.objectValues(portal_type='Workflow Transition Variable')
+    }
+    if serial is not None and not aq_tdef._p_changed:
+      cache[aq_tdef] = (serial, expression_dict)
+    return expression_dict
 
   security.declareProtected(Permissions.AccessContentsInformation,
                             'getVariableReferenceList')
@@ -957,10 +993,7 @@ class Workflow(XMLObject):
 
     transition_expression_dict = {}
     if tdef is not None:
-      transition_expression_dict = {
-        variable.getCausalityId(): variable.getVariableDefaultExpressionInstance()
-        for variable in tdef.objectValues(portal_type='Workflow Transition Variable')
-      }
+      transition_expression_dict = self._getTransitionExpressionDict(tdef)
 
     # Update all transition variables
     if kwargs is not None:
