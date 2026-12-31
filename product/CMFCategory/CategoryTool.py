@@ -918,21 +918,14 @@ class CategoryTool(BaseTool):
       if value is None:
         return None, None
 
-      def _as_tuple(list_value):
-        if list_value is None:
-          return ()
-        if isinstance(list_value, str):
-          return (list_value,)
-        return tuple(list_value)
-
       config = (
         value.getAcquisitionMaskValue(),
         value.getAcquisitionAppendValue(),
         value.getAcquisitionCopyValue(),
-        _as_tuple(value.getAcquisitionObjectIdList()),
-        _as_tuple(value.getAcquisitionPortalTypeList()),
-        _as_tuple(value.getAcquisitionBaseCategoryList()),
-        _as_tuple(value.getFallbackBaseCategoryList()),
+        tuple(value.getAcquisitionObjectIdList()),
+        tuple(value.getAcquisitionPortalTypeList()),
+        tuple(value.getAcquisitionBaseCategoryList()),
+        tuple(value.getFallbackBaseCategoryList()),
       )
       aq_value = aq_base(value)
       if not aq_value._p_changed \
