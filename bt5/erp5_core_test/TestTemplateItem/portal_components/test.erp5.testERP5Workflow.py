@@ -138,6 +138,7 @@ class TestERP5Workflow(ERP5TypeTestCase):
       causality_value=variable1,
       variable_default_expression='string:Set by transition variable',
     )
+    self.commit()
     workflow._executeTransition(doc,transition1)
     self.assertEqual(
       workflow.getCurrentStatusDict(doc)['variable1'],
@@ -145,6 +146,7 @@ class TestERP5Workflow(ERP5TypeTestCase):
 
     # Without an expression, the variable is set to None
     transition_variable.setVariableDefaultExpression(None)
+    self.commit()
     workflow._executeTransition(doc,transition1)
     self.assertEqual(workflow.getCurrentStatusDict(doc)['variable1'], None)
 
