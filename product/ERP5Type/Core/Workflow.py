@@ -1024,7 +1024,7 @@ class Workflow(XMLObject):
     status_dict[state_var] = new_state_reference
 
     tool.setStatusOf(self.getReference(), ob, status_dict)
-    self.updateRoleMappingsFor(ob)
+    roles_changed = self.updateRoleMappingsFor(ob)
 
     # Execute the "after" script.
     if tdef is not None:
@@ -1044,6 +1044,20 @@ class Workflow(XMLObject):
             if script.getPortalType() == 'Workflow Script':
               script = getattr(self, script.getId())
               script(sci)  # May throw an exception.
+
+    # Record whether this transition changed the state or the roles,
+    # so that WorkflowTool._invokeWithNotification can skip the
+    # security reindex when nothing changed. True is sticky within an
+    # invocation; False is only recorded when no transition has
+    # changed anything yet.
+    changed_key = ('workflowTransitionChanged', id(aq_base(ob)))
+    if roles_changed or new_state_reference != old_state_reference:
+      getTransactionalVariable()[changed_key] = True
+    else:
+      transactional_variable = getTransactionalVariable()
+      current_changed = transactional_variable.get(changed_key, _marker)
+      if current_changed is not True and current_changed is not False:
+        transactional_variable[changed_key] = False
 
     # Return the new state object.
     if moved_exc is not None:
