@@ -1043,7 +1043,10 @@ class CategoryTool(BaseTool):
         # First we look at local ids
         for object_id in acquisition_object_id_list:
           # _getOb avoids the linear containment scan done by OFS get()
-          my_acquisition_object = context._getOb(object_id, None)
+          try:
+            my_acquisition_object = context._getOb(object_id, None)
+          except AttributeError:
+            my_acquisition_object = None
           if my_acquisition_object is not None:
             if my_acquisition_object.portal_type in acquisition_portal_type_list:
               new_result = self.getSingleCategoryAcquiredMembershipList(my_acquisition_object,
