@@ -884,6 +884,62 @@ class CategoryTool(BaseTool):
           pass
       return new_category_list
 
+    def _getBaseCategoryValueAndConfig(self, base_category):
+      """Return (base_category_value, acquisition config) for a base
+      category, both None when there is no such base category.
+
+      The config is a plain tuple: (mask, append, copy, object_id tuple,
+      portal_type tuple, acquisition base category tuple, fallback base
+      category tuple).
+
+      Looking the object up and reading its settings through the
+      property accessors on every call is expensive (list copies and,
+      for the portal type list, TALES evaluation through the RAM cache
+      whose key generation repr()s the object), while base category
+      settings rarely change, so cache both for the current
+      transaction. The cache is only used while the cached object is
+      unchanged in this transaction: a modified object (_p_changed,
+      e.g. just edited or newly created) always bypasses it, and the
+      stored _p_serial guards against a stale instance after a
+      reload, so an edit can never be hidden by the cache.
+      """
+      cache = getTransactionalVariable().setdefault(
+        'baseCategoryAcquisitionConfig', {})
+      cached = cache.get(base_category)
+      if cached is not None:
+        value, config, serial = cached
+        aq_value = aq_base(value)
+        if getattr(aq_value, '_p_serial', None) == serial \
+           and not aq_value._p_changed:
+          return value, config
+      # _getOb avoids the linear containment scan done by OFS get()
+      # ('key in self' over all base categories).
+      value = self._getOb(base_category, None)
+      if value is None:
+        return None, None
+
+      def _as_tuple(list_value):
+        if list_value is None:
+          return ()
+        if isinstance(list_value, str):
+          return (list_value,)
+        return tuple(list_value)
+
+      config = (
+        value.getAcquisitionMaskValue(),
+        value.getAcquisitionAppendValue(),
+        value.getAcquisitionCopyValue(),
+        _as_tuple(value.getAcquisitionObjectIdList()),
+        _as_tuple(value.getAcquisitionPortalTypeList()),
+        _as_tuple(value.getAcquisitionBaseCategoryList()),
+        _as_tuple(value.getFallbackBaseCategoryList()),
+      )
+      aq_value = aq_base(value)
+      if not aq_value._p_changed \
+         and getattr(aq_value, '_p_serial', None) is not None:
+        cache[base_category] = (value, config, aq_value._p_serial)
+      return value, config
+
     def _getSingleCategoryAcquiredMembershipList(self, context, base_category,
                                          base = 0, spec = (), filter = None,
                                          acquired_portal_type = (),
@@ -947,24 +1003,26 @@ class CategoryTool(BaseTool):
                             spec=spec, filter=filter, **kw ) # Not acquired because this is the first try
                                                              # to get a local defined category
 
-      base_category_value = self.get(base_category)
+      base_category_value, acquisition_config = \
+        self._getBaseCategoryValueAndConfig(base_category)
       #LOG("result", 0, str(result))
       if base_category_value is not None:
-        # If we do not mask or append, return now if not empty
+        (acquisition_mask_value, acquisition_append_value,
+         acquisition_copy_value, acquisition_object_id_list,
+         acquisition_portal_type_list, acquisition_base_category_list,
+         fallback_base_category_list) = acquisition_config
+        has_fallback_base_category = bool(fallback_base_category_list)
+        # If acquisition masks and we do not append values, then we must
+        # return now if not empty
         if result \
-                and base_category_value.getAcquisitionMaskValue() \
-                and not base_category_value.getAcquisitionAppendValue():
-          # If acquisition masks and we do not append values, then we must return now
+                and acquisition_mask_value \
+                and not acquisition_append_value:
           return self._filterCategoryListByPermission(base_category, base, result, checked_permission)
         # First we look at local ids
-        for object_id in base_category_value.getAcquisitionObjectIdList():
+        for object_id in acquisition_object_id_list:
           my_acquisition_object = context.get(object_id)
           if my_acquisition_object is not None:
-            #my_acquisition_object_path = my_acquisition_object.getPhysicalPath()
-            #if my_acquisition_object_path in acquired_object_dict:
-            #  continue
-            #acquired_object_dict[my_acquisition_object_path] = 1
-            if my_acquisition_object.portal_type in base_category_value.getAcquisitionPortalTypeList():
+            if my_acquisition_object.portal_type in acquisition_portal_type_list:
               new_result = self.getSingleCategoryAcquiredMembershipList(my_acquisition_object,
                   base_category, spec=spec, filter=filter, portal_type=portal_type, base=base, _acquired_object_set=_acquired_object_set)
             else:
@@ -972,15 +1030,13 @@ class CategoryTool(BaseTool):
             #if base_category_value.acquisition_mask_value:
             #  # If acquisition masks, then we must return now
             #  return new_result
-            if base_category_value.getAcquisitionAppendValue():
+            if acquisition_append_value:
               # If acquisition appends, then we must append to the result
               result.extend(new_result)
             elif new_result:
               return self._filterCategoryListByPermission(base_category, base, new_result, checked_permission) # Found enough information to return
         # Next we look at references
-        #LOG("Get Acquired BC", 0, base_category_value.getAcquisitionBaseCategoryList())
-        acquisition_base_category_list = base_category_value.getAcquisitionBaseCategoryList()
-        acquisition_pt = base_category_value.getAcquisitionPortalTypeList()
+        acquisition_pt = acquisition_portal_type_list
         for my_base_category in acquisition_base_category_list:
           # We implement here special keywords
           if my_base_category == 'parent':
@@ -1035,7 +1091,7 @@ class CategoryTool(BaseTool):
                 #LOG('my_acquisition_object',0, str(base_category))
 
                 # We should only consider objects which define that category
-                if base_category in getattr(my_acquisition_object, '_categories', ()) or base_category_value.getFallbackBaseCategoryList():
+                if base_category in getattr(my_acquisition_object, '_categories', ()) or has_fallback_base_category:
                   if (not acquired_portal_type) or my_acquisition_object.portal_type in acquired_portal_type:
                     #LOG("Recursive call ",0,str((spec, my_acquisition_object.portal_type)))
                     new_result = self.getSingleCategoryAcquiredMembershipList(my_acquisition_object,
@@ -1045,13 +1101,13 @@ class CategoryTool(BaseTool):
                   else:
                     #LOG("No recursive call ",0,str((spec, my_acquisition_object.portal_type)))
                     new_result = []
-                  if base_category_value.getAcquisitionAppendValue():
+                  if acquisition_append_value:
                     # If acquisition appends, then we must append to the result
                     result.extend(new_result)
                   elif len(new_result) > 0:
                     #LOG("new_result ",0,str(new_result))
                     if len(original_result) == 0 \
-                            and base_category_value.getAcquisitionCopyValue():
+                            and acquisition_copy_value:
                       # If copy is set and result was empty, then copy it once
                       # If sync is set, then copy it again
                       self.setCategoryMembership( context, base_category, new_result,
@@ -1061,29 +1117,30 @@ class CategoryTool(BaseTool):
 
 
           if len(result) > 0 \
-                  and base_category_value.getAcquisitionCopyValue():
+                  and acquisition_copy_value:
             # If copy is set and result was empty, then copy it once
             # If sync is set, then copy it again
             self.setCategoryMembership( context, base_category, result,
                                          spec=spec, filter=filter,
                                          portal_type=portal_type, base=base )
-        fallback_base_category_list \
-                = base_category_value.getFallbackBaseCategoryList()
-        if len(result) == 0 and len(fallback_base_category_list) > 0:
+        if len(result) == 0 and has_fallback_base_category:
           # We must then try to use the alt base category
           getSingleCategoryAcquiredMembershipList \
                   = self.getSingleCategoryAcquiredMembershipList
           resolveCategory = self.resolveCategory
           append = result.append
-          for base_category in fallback_base_category_list:
+          for fallback_base_category in fallback_base_category_list:
             # First get the category list
-            category_list = getSingleCategoryAcquiredMembershipList( context, base_category, base=1,
+            category_list = getSingleCategoryAcquiredMembershipList( context, fallback_base_category, base=1,
                                  spec=spec, filter=filter, _acquired_object_set=_acquired_object_set, **kw )
             # Then convert it into value
             category_value_list = [resolveCategory(x) for x in category_list]
             # Then build the alternate category
             if base:
-              base_category_id = base_category_value.getId()
+              # base_category is the requested base category id, i.e.
+              # base_category_value.getId(); use a different loop variable
+              # above so it is not shadowed here.
+              base_category_id = base_category
               for category_value in category_value_list:
                 if category_value is None :
                   message = "category does not exists for %s (%s)"%(
