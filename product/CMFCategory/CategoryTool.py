@@ -1020,7 +1020,8 @@ class CategoryTool(BaseTool):
           return self._filterCategoryListByPermission(base_category, base, result, checked_permission)
         # First we look at local ids
         for object_id in acquisition_object_id_list:
-          my_acquisition_object = context.get(object_id)
+          # _getOb avoids the linear containment scan done by OFS get()
+          my_acquisition_object = context._getOb(object_id, None)
           if my_acquisition_object is not None:
             if my_acquisition_object.portal_type in acquisition_portal_type_list:
               new_result = self.getSingleCategoryAcquiredMembershipList(my_acquisition_object,
