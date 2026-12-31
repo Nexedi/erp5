@@ -42,6 +42,7 @@ from Products.CMFCore.WorkflowTool import WorkflowTool as OriginalWorkflowTool
 from Products.CMFCore.WorkflowCore import WorkflowException
 from Products.ERP5Type import Permissions
 from Products.ERP5Type.Cache import CachingMethod
+from Products.ERP5Type.TransactionalVariable import getTransactionalVariable
 from Products.ERP5Type.Globals import InitializeClass, PersistentMapping
 from Products.ERP5Type.Tool.BaseTool import BaseTool
 from Products.ERP5Type.Utils import deprecated
@@ -49,6 +50,8 @@ from Products.ZSQLCatalog.SQLCatalog import SimpleQuery, AutoQuery, ComplexQuery
 from zLOG import LOG, WARNING
 import six
 from six import reraise
+
+_marker = object()
 
 WORKLIST_METADATA_KEY = 'metadata'
 COUNT_COLUMN_TITLE = 'count'
@@ -176,28 +179,47 @@ class WorkflowTool(BaseTool, OriginalWorkflowTool):
     for w in wfs:
       w.notifyBefore(ob, action)
       notify(ActionWillBeInvokedEvent(ob, w, action))
+    # Track whether the action actually changed the workflow state or
+    # the object roles (recorded by Workflow._executeTransition):
+    # when nothing changed, the security reindex below is a no-op and
+    # can be skipped. The previous value is saved and restored around
+    # the call so that nested actions on the same object accumulate
+    # correctly. Workflow implementations that never record a change
+    # leave the marker unset, in which case we reindex as before.
+    transactional_variable = getTransactionalVariable()
+    changed_key = ('workflowTransitionChanged', id(aq_base(ob)))
+    previous_changed = transactional_variable.get(changed_key, _marker)
+    transactional_variable[changed_key] = _marker
     try:
-      res = func(*args, **kw)
-    except ObjectDeleted as ex:
-      res = ex.getResult()
-      reindex = 0
-    except ObjectMoved as ex:
-      res = ex.getResult()
-      ob = ex.getNewObject()
-    except:
-      import sys
-      exc = sys.exc_info()
       try:
-        for w in wfs:
-          w.notifyException(ob, action, exc)
-          notify(ActionRaisedExceptionEvent(ob, w, action, exc))
-        reraise(*exc)
-      finally:
-        exc = None
+        res = func(*args, **kw)
+      except ObjectDeleted as ex:
+        res = ex.getResult()
+        reindex = 0
+      except ObjectMoved as ex:
+        res = ex.getResult()
+        transactional_variable[changed_key] = True
+        ob = ex.getNewObject()
+      except:
+        import sys
+        exc = sys.exc_info()
+        try:
+          for w in wfs:
+            w.notifyException(ob, action, exc)
+            notify(ActionRaisedExceptionEvent(ob, w, action, exc))
+          reraise(*exc)
+        finally:
+          exc = None
+    finally:
+      changed = transactional_variable.pop(changed_key, _marker)
+      if previous_changed is True or changed is True:
+        transactional_variable[changed_key] = True
+      elif previous_changed is False or changed is False:
+        transactional_variable[changed_key] = False
     for w in wfs:
       w.notifySuccess(ob, action, res)
       notify(ActionSucceededEvent(ob, w, action, res))
-    if reindex:
+    if reindex and changed is not False:
       self._reindexWorkflowVariables(ob)
     return res
 
