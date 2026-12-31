@@ -509,8 +509,18 @@ class Workflow(XMLObject):
     if state is None:
       raise WorkflowException(_(u'Object is in an undefined state.'))
 
-    is_action_supported = kw.get('is_action_supported',
-                                 self.isActionSupported(ob, action, state=state, **kw))
+    # Evaluate isActionSupported lazily: it is usually already
+    # computed by WorkflowTool.doActionFor, and evaluating it again
+    # here (as the default argument of kw.get did) repeated the guard
+    # check. When we do evaluate it, it has already checked the guard
+    # (see isActionSupported), so the guard is not checked twice; when
+    # the result was precomputed by the caller, keep checking the
+    # guard below as before.
+    is_action_supported = kw.get('is_action_supported')
+    guard_checked = False
+    if is_action_supported is None:
+      is_action_supported = self.isActionSupported(ob, action, state=state, **kw)
+      guard_checked = True
     if not is_action_supported:
       # action is not allowed from the current state
       raise Unauthorized(action)
@@ -521,11 +531,11 @@ class Workflow(XMLObject):
       msg = _(u"Transition '${action_id}' is not triggered by a user "
         u"action.", mapping={'action_id': action})
       raise WorkflowException(msg)
-    if not self._checkTransitionGuard(transition, ob, **kw):
+    if not guard_checked and not self._checkTransitionGuard(transition, ob, **kw):
       raise Unauthorized(action)
-    self._changeStateOf(ob, transition, kw)
+    self._changeStateOf(ob, transition, kw, state=state)
 
-  def _changeStateOf(self, ob, tdef=None, kwargs=None):
+  def _changeStateOf(self, ob, tdef=None, kwargs=None, state=None):
     """
     Changes state.  Can execute multiple transitions if there are
     automatic transitions. transition set to None means the object
@@ -535,7 +545,7 @@ class Workflow(XMLObject):
     transition = tdef
     while 1:
       try:
-        state = self._executeTransition(ob, transition, kwargs)
+        state = self._executeTransition(ob, transition, kwargs, state=state)
       except ObjectMoved as e:
         moved_exc = e
         ob = moved_exc.getNewObject()
@@ -921,7 +931,7 @@ class Workflow(XMLObject):
     """
     pass
 
-  def _executeTransition(self, ob, tdef=None, kwargs=None):
+  def _executeTransition(self, ob, tdef=None, kwargs=None, state=None):
     """
     Execute transition.
     """
@@ -931,8 +941,9 @@ class Workflow(XMLObject):
     validation_exc = None
     object_context = None
 
-    # Figure out the old and new states.
-    old_state = self._getWorkflowStateOf(ob)
+    # Figure out the old and new states. The caller may pass the
+    # already-known current state to avoid recomputing it.
+    old_state = state if state is not None else self._getWorkflowStateOf(ob)
     if not old_state:
       # Do nothing if there is no initial state. We may want to create
       # workflows with no state at all, only for worklists.
