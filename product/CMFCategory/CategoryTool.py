@@ -807,30 +807,52 @@ class CategoryTool(BaseTool):
       elif isinstance(spec, list):
         spec = tuple(spec)
       spec_len = len(spec)
-      # Filter categories
-      if getattr(aq_base(context), 'categories', _marker) is not _marker:
+      # Filter categories. Iterate the stored tuple directly (instead of
+      # _getCategoryList, which copies it) and match by prefix slicing
+      # instead of splitting every category url.
+      categories = getattr(aq_base(context), 'categories', _marker)
+      if categories is not _marker:
+        prefix = base_category + '/'
+        prefix_len = len(prefix)
+        # Mirror _getCategoryList: a pure category is also a member of
+        # itself, considered last unless already stored locally.
+        category_url_list = categories
+        if getattr(context, 'isCategory', 0):
+          own_category_url = context.getRelativeUrl()
+          if own_category_url not in categories:
+            category_url_list = list(categories)
+            category_url_list.append(own_category_url)
 
-        for category_url in self._getCategoryList(context):
-          my_base_category = category_url.split('/', 1)[0]
-          if my_base_category == base_category:
-            category_url = self._removeDuplicateBaseCategoryIdInCategoryPath(my_base_category, category_url)
-            #LOG("getSingleCategoryMembershipList",0,"%s %s %s %s" % (context.getRelativeUrl(),
-            #                  my_base_category, base_category, category_url))
-            if (checked_permission is None) or \
-                (permissionFilter(category_url) is not None):
-              if spec_len == 0:
-                if base:
-                  append(category_url)
-                else:
-                  append(category_url[len(my_base_category)+1:])
+        for category_url in category_url_list:
+          if category_url == base_category:
+            stripped_category_url = category_url
+          elif category_url.startswith(prefix):
+            # _removeDuplicateBaseCategoryIdInCategoryPath, by slicing:
+            # 'region/region/europe' -> 'region/europe'
+            rest = category_url[prefix_len:]
+            if rest == base_category or rest.startswith(prefix):
+              stripped_category_url = rest
+            else:
+              stripped_category_url = category_url
+          else:
+            continue
+          if (checked_permission is None) or \
+              (permissionFilter(stripped_category_url) is not None):
+            if spec_len == 0:
+              if base:
+                append(stripped_category_url)
               else:
-                my_reference = self.unrestrictedTraverse(category_url, None)
-                if my_reference is not None:
-                  if my_reference.portal_type in spec:
-                    if base:
-                      append(category_url)
-                    else:
-                      append(category_url[len(my_base_category)+1:])
+                append(stripped_category_url[prefix_len:])
+            else:
+              # getCategoryValue uses the transaction cache, unlike a
+              # bare unrestrictedTraverse on every call.
+              my_reference = self.getCategoryValue(stripped_category_url)
+              if my_reference is not None:
+                if my_reference.portal_type in spec:
+                  if base:
+                    append(stripped_category_url)
+                  else:
+                    append(stripped_category_url[prefix_len:])
       return result
 
     security.declareProtected( Permissions.AccessContentsInformation,
