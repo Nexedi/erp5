@@ -42,6 +42,7 @@ from Products.CMFCore.exceptions import AccessControl_Unauthorized
 from Products.ERP5Type import PropertySheet, Permissions
 from Products.ERP5Type import CodingStyle
 from Products.ERP5Type.ObjectMessage import ObjectMessage
+from Products.ERP5Type.TransactionalVariable import getTransactionalVariable
 
 from six.moves.urllib.parse import quote
 from Products.ERP5Type.Globals import DTMLFile, get_request
@@ -73,18 +74,28 @@ class FieldValueCacheDict(dict):
       self._last_sync = portal.getCacheCookie('form_field_value_cache')
 
   def __getitem__(self, cache_id):
-    from Products.ERP5.ERP5Site import getSite
-    try:
-      portal = getSite()
-    except IndexError:
-      pass
-    else:
-      cookie = portal.getCacheCookie('form_field_value_cache')
-      if cookie != self._last_sync:
-        LOG("ERP5Form.Form", 0, "Resetting form field value cache")
-        self._last_sync = cookie
-        super(FieldValueCacheDict, self).clear()
-        raise KeyError('Field cache is outdated and has been reset')
+    # The portal cookie check involves a thread-local site lookup and
+    # a persistent cookie read on *every* cache access. Within a
+    # transaction the cookie cannot change except through clear()
+    # above (which also resets _last_sync to the new cookie), so
+    # memoize it in the transactional variable and only re-check when
+    # it is missing or out of sync with this dict.
+    transactional_variable = getTransactionalVariable()
+    cookie = transactional_variable.get('formFieldValueCacheCookie')
+    if cookie is None or cookie != self._last_sync:
+      from Products.ERP5.ERP5Site import getSite
+      try:
+        portal = getSite()
+      except IndexError:
+        pass
+      else:
+        cookie = portal.getCacheCookie('form_field_value_cache')
+        transactional_variable['formFieldValueCacheCookie'] = cookie
+        if cookie != self._last_sync:
+          LOG("ERP5Form.Form", 0, "Resetting form field value cache")
+          self._last_sync = cookie
+          super(FieldValueCacheDict, self).clear()
+          raise KeyError('Field cache is outdated and has been reset')
 
     return super(FieldValueCacheDict, self).__getitem__(cache_id)
 
@@ -100,6 +111,10 @@ from zLOG import LOG, PROBLEM
 
 
 def isCacheable(value):
+  # Fast path for plain immutable scalars, the common case for field
+  # default values: they cannot reference persistent objects.
+  if type(value) in (str, bytes, int, float, bool, type(None)):
+    return True
   value = aq_base(value)
   if type(value) is BoundMethod:
     return False

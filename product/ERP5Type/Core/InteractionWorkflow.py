@@ -87,7 +87,7 @@ class InteractionWorkflow(Workflow):
     return []
 
   security.declarePrivate('_changeStateOf')
-  def _changeStateOf(self, ob, tdef=None, kwargs=None) :
+  def _changeStateOf(self, ob, tdef=None, kwargs=None, state=None) :
     """
     InteractionWorkflow is stateless. Thus, this function should do nothing.
     """

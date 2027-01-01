@@ -37,6 +37,7 @@ from AccessControl import getSecurityManager
 from Products.PageTemplates.Expressions import getEngine
 from six import reraise
 import six
+from Products.ERP5Type.TransactionalVariable import getTransactionalVariable
 
 def createExpressionContext(sci):
     '''
@@ -386,17 +387,30 @@ class Workflow(XMLObject):
         permission_roles_tuple_list = getattr(ob, '__ac_permissions__', ())
         # permission_roles_tuple_list: [(permission1, (roleA, roleB)), ...]
         permission_roles_dict = {p[0]: p[1] for p in permission_roles_tuple_list}
-        def gather_permission_dict(klass, result):
-          for base in klass.__bases__:
-            if '__ac_permissions__' in base.__dict__:
-              for p in base.__ac_permissions__:
-                name=p[0]
-                if name in result:
-                  continue
-                result[name] = ()
-            gather_permission_dict(base, result)
-          return result
-        permission_roles_dict = gather_permission_dict(ob.__class__, permission_roles_dict)
+        # Gather inherited permission names from the class hierarchy of
+        # ob. This only depends on ob.__class__, which cannot change
+        # within a transaction, so cache it per class instead of
+        # re-walking the whole hierarchy on every role update.
+        cache = getTransactionalVariable().setdefault(
+          'workflowInheritedPermissionNameList', {})
+        inherited_name_list = cache.get(ob.__class__)
+        if inherited_name_list is None:
+          inherited_name_dict = {}
+          def gather_permission_dict(klass, seen):
+            if klass in seen:
+              return
+            seen.add(klass)
+            for base in klass.__bases__:
+              if '__ac_permissions__' in base.__dict__:
+                for p in base.__ac_permissions__:
+                  inherited_name_dict.setdefault(p[0], ())
+              gather_permission_dict(base, seen)
+          gather_permission_dict(ob.__class__, set())
+          inherited_name_list = tuple(inherited_name_dict)
+          cache[ob.__class__] = inherited_name_list
+        for name in inherited_name_list:
+          if name not in permission_roles_dict:
+            permission_roles_dict[name] = ()
         if hasattr(ob, '_subobject_permissions'):
           for p in ob._subobject_permissions():
             permission_name=p[0]
@@ -417,7 +431,8 @@ class Workflow(XMLObject):
     # Be careful, permissions_roles should not change from list to tuple or
     # vice-versa (in modifyRolesForPermission, list means acquire roles, tuple
     # means do not acquire)
-    if state is not None and self.getWorkflowManagedPermissionList():
+    workflow_managed_permission_list = self.getWorkflowManagedPermissionList()
+    if state is not None and workflow_managed_permission_list:
       # apply expensive operations out of the loop (see below), for the other
       # workflow associated to object ob
       for other_workflow in tool.getWorkflowValueListFor(ob):
@@ -430,13 +445,15 @@ class Workflow(XMLObject):
           other_state_permission_role_list_dict = other_state.getStatePermissionRoleListDict()
           if other_state_permission_role_list_dict:
             other_data_list.append(
-              (other_workflow, other_state, other_state_permission_role_list_dict,)
+              (other_workflow, other_state,
+               other_state_permission_role_list_dict,
+               set(other_workflow.getWorkflowManagedPermissionList()),)
             )
 
       # take care of the current state of ob for this workflow (self)
       state_permission_role_list_dict = state.getStatePermissionRoleListDict()
       acquired_permission_list = state.getAcquirePermissionList()
-      for permission in self.getWorkflowManagedPermissionList():
+      for permission in workflow_managed_permission_list:
         default_roles = []
         role_type = list
         other_role_type_list = []
@@ -451,10 +468,11 @@ class Workflow(XMLObject):
           roles = set(roles)
           # in every other workflow activated on the current object, get the
           # roles associated to permission; in case of role defined
-          for (other_workflow, other_state, other_state_permission_role_list_dict) \
+          for (other_workflow, other_state, other_state_permission_role_list_dict,
+               other_managed_permission_set) \
           in other_data_list:
             other_acquired_permission_list = other_state.getAcquirePermissionList()
-            if permission in other_workflow.getWorkflowManagedPermissionList():
+            if permission in other_managed_permission_set:
               other_roles = other_state_permission_role_list_dict.get(permission, default_roles)
               if other_acquired_permission_list is _marker: # compatibility with DCWorkflow
                 other_role_type_list.append(type(other_roles))
@@ -491,8 +509,18 @@ class Workflow(XMLObject):
     if state is None:
       raise WorkflowException(_(u'Object is in an undefined state.'))
 
-    is_action_supported = kw.get('is_action_supported',
-                                 self.isActionSupported(ob, action, state=state, **kw))
+    # Evaluate isActionSupported lazily: it is usually already
+    # computed by WorkflowTool.doActionFor, and evaluating it again
+    # here (as the default argument of kw.get did) repeated the guard
+    # check. When we do evaluate it, it has already checked the guard
+    # (see isActionSupported), so the guard is not checked twice; when
+    # the result was precomputed by the caller, keep checking the
+    # guard below as before.
+    is_action_supported = kw.get('is_action_supported')
+    guard_checked = False
+    if is_action_supported is None:
+      is_action_supported = self.isActionSupported(ob, action, state=state, **kw)
+      guard_checked = True
     if not is_action_supported:
       # action is not allowed from the current state
       raise Unauthorized(action)
@@ -503,11 +531,11 @@ class Workflow(XMLObject):
       msg = _(u"Transition '${action_id}' is not triggered by a user "
         u"action.", mapping={'action_id': action})
       raise WorkflowException(msg)
-    if not self._checkTransitionGuard(transition, ob, **kw):
+    if not guard_checked and not self._checkTransitionGuard(transition, ob, **kw):
       raise Unauthorized(action)
-    self._changeStateOf(ob, transition, kw)
+    self._changeStateOf(ob, transition, kw, state=state)
 
-  def _changeStateOf(self, ob, tdef=None, kwargs=None):
+  def _changeStateOf(self, ob, tdef=None, kwargs=None, state=None):
     """
     Changes state.  Can execute multiple transitions if there are
     automatic transitions. transition set to None means the object
@@ -517,7 +545,7 @@ class Workflow(XMLObject):
     transition = tdef
     while 1:
       try:
-        state = self._executeTransition(ob, transition, kwargs)
+        state = self._executeTransition(ob, transition, kwargs, state=state)
       except ObjectMoved as e:
         moved_exc = e
         ob = moved_exc.getNewObject()
@@ -730,7 +758,34 @@ class Workflow(XMLObject):
   security.declareProtected(Permissions.AccessContentsInformation,
                             'getVariableValueList')
   def getVariableValueList(self):
-    return self.objectValues(portal_type="Workflow Variable")
+    # objectValues() scans the whole workflow folder on every call,
+    # and this is called on every transition execution. Cache the
+    # result for the current transaction.
+    cache = getTransactionalVariable().setdefault(
+      'workflowVariableValueListCache', {})
+    aq_self = aq_base(self)
+    cached = cache.get(aq_self)
+    if cached is not None:
+      return cached
+    variable_list = self.objectValues(portal_type="Workflow Variable")
+    cache[aq_self] = variable_list
+    return variable_list
+
+  def _getTransitionExpressionDict(self, tdef):
+    """Return {variable id: expression} for a transition's variables,
+    cached per transaction like getVariableValueList."""
+    cache = getTransactionalVariable().setdefault(
+      'workflowTransitionExpressionDictCache', {})
+    aq_tdef = aq_base(tdef)
+    cached = cache.get(aq_tdef)
+    if cached is not None:
+      return cached
+    expression_dict = {
+      variable.getCausalityId(): variable.getVariableDefaultExpressionInstance()
+      for variable in tdef.objectValues(portal_type='Workflow Transition Variable')
+    }
+    cache[aq_tdef] = expression_dict
+    return expression_dict
 
   security.declareProtected(Permissions.AccessContentsInformation,
                             'getVariableReferenceList')
@@ -867,7 +922,7 @@ class Workflow(XMLObject):
     """
     pass
 
-  def _executeTransition(self, ob, tdef=None, kwargs=None):
+  def _executeTransition(self, ob, tdef=None, kwargs=None, state=None):
     """
     Execute transition.
     """
@@ -877,8 +932,9 @@ class Workflow(XMLObject):
     validation_exc = None
     object_context = None
 
-    # Figure out the old and new states.
-    old_state = self._getWorkflowStateOf(ob)
+    # Figure out the old and new states. The caller may pass the
+    # already-known current state to avoid recomputing it.
+    old_state = state if state is not None else self._getWorkflowStateOf(ob)
     if not old_state:
       # Do nothing if there is no initial state. We may want to create
       # workflows with no state at all, only for worklists.
@@ -939,10 +995,7 @@ class Workflow(XMLObject):
 
     transition_expression_dict = {}
     if tdef is not None:
-      transition_expression_dict = {
-        variable.getCausalityId(): variable.getVariableDefaultExpressionInstance()
-        for variable in tdef.objectValues(portal_type='Workflow Transition Variable')
-      }
+      transition_expression_dict = self._getTransitionExpressionDict(tdef)
 
     # Update all transition variables
     if kwargs is not None:
@@ -1006,7 +1059,7 @@ class Workflow(XMLObject):
     status_dict[state_var] = new_state_reference
 
     tool.setStatusOf(self.getReference(), ob, status_dict)
-    self.updateRoleMappingsFor(ob)
+    roles_changed = self.updateRoleMappingsFor(ob)
 
     # Execute the "after" script.
     if tdef is not None:
@@ -1026,6 +1079,20 @@ class Workflow(XMLObject):
             if script.getPortalType() == 'Workflow Script':
               script = getattr(self, script.getId())
               script(sci)  # May throw an exception.
+
+    # Record whether this transition changed the state or the roles,
+    # so that WorkflowTool._invokeWithNotification can skip the
+    # security reindex when nothing changed. True is sticky within an
+    # invocation; False is only recorded when no transition has
+    # changed anything yet.
+    changed_key = ('workflowTransitionChanged', id(aq_base(ob)))
+    if roles_changed or new_state_reference != old_state_reference:
+      getTransactionalVariable()[changed_key] = True
+    else:
+      transactional_variable = getTransactionalVariable()
+      current_changed = transactional_variable.get(changed_key, _marker)
+      if current_changed is not True and current_changed is not False:
+        transactional_variable[changed_key] = False
 
     # Return the new state object.
     if moved_exc is not None:
