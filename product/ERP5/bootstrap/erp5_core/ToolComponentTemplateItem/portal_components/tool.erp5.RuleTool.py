@@ -123,8 +123,7 @@ class RuleTool(BaseTool):
     # not survive the transaction boundary.
     rule_object_list = None
     try:
-      search_key = (tuple(portal.getPortalRuleTypeList()),
-                    tuple(sorted(kw.items())))
+      search_key = tuple(sorted(kw.items()))
       hash(search_key)
     except TypeError:
       search_key = None
