@@ -907,7 +907,17 @@ class Base(
 
   # Utils
   def _getCategoryTool(self):
-    return aq_inner(self.getPortalObject().portal_categories)
+    # Cache on the instance as a volatile attribute (not persisted,
+    # and dropped when the object is reloaded): getPortalObject()
+    # walks the acquisition chain on every call, and this is called
+    # for every acquired category lookup. A document belongs to a
+    # single portal for its lifetime, so the cached tool stays valid.
+    aq_self = aq_base(self)
+    tool = aq_self.__dict__.get('_v_category_tool')
+    if tool is None:
+      tool = aq_inner(self.getPortalObject().portal_categories)
+      aq_self.__dict__['_v_category_tool'] = tool
+    return tool
 
   def _getTypesTool(self):
     return aq_inner(self.getPortalObject().portal_types)
