@@ -27,7 +27,9 @@
 ##############################################################################
 
 from AccessControl import ClassSecurityInfo
+from Acquisition import aq_base
 from Persistence import PersistentMapping
+from Products.ERP5Type.TransactionalVariable import getTransactionalVariable
 from Products.ERP5Type import Permissions
 from Products.ERP5Type.Globals import InitializeClass
 from Products.ERP5Type.id_as_reference import IdAsReferenceMixin
@@ -58,6 +60,30 @@ class WorkflowState(IdAsReferenceMixin("state_"),
     'WorkflowState',
   )
 
+  def _getDestinationCategoryPathTuple(self):
+    """Return the tuple of this state's 'destination/...' category
+    paths, cached per transaction.
+
+    getCategoryList() copies the category list on every call and
+    these getters are called for every action/guard check; the
+    destination categories only change when this state is modified
+    in the transaction, which the _p_serial/_p_changed validation
+    guards against.
+    """
+    cache = getTransactionalVariable().setdefault(
+      'workflowStateDestinationPathCache', {})
+    aq_self = aq_base(self)
+    serial = getattr(aq_self, '_p_serial', None)
+    cached = cache.get(aq_self)
+    if cached is not None and serial is not None \
+       and serial == cached[0] and not aq_self._p_changed:
+      return cached[1]
+    path_tuple = tuple(path for path in self.getCategoryList()
+                       if path.startswith('destination/'))
+    if serial is not None and not aq_self._p_changed:
+      cache[aq_self] = (serial, path_tuple)
+    return path_tuple
+
   # XXX(PERF): hack to see Category Tool responsability in new workflow slowness
   security.declareProtected(Permissions.AccessContentsInformation,
                             'getDestinationList')
@@ -68,8 +94,8 @@ class WorkflowState(IdAsReferenceMixin("state_"),
     to then use their ids, extract the information from the string
     """
     prefix_length = len('destination/')
-    return [path[prefix_length:] for path in self.getCategoryList()
-            if path.startswith('destination/')]
+    return [path[prefix_length:]
+            for path in self._getDestinationCategoryPathTuple()]
 
 
   security.declareProtected(Permissions.AccessContentsInformation,
@@ -80,8 +106,8 @@ class WorkflowState(IdAsReferenceMixin("state_"),
     instead of getting all the transition objects from the destination list
     to then use their ids, extract the information from the string
     """
-    return [path.split('/')[-1] for path in self.getCategoryList()
-            if path.startswith('destination/')]
+    return [path.split('/')[-1]
+            for path in self._getDestinationCategoryPathTuple()]
 
   security.declareProtected(Permissions.AccessContentsInformation,
                             'getDestinationValueList')
