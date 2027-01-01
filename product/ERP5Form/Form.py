@@ -111,6 +111,10 @@ from zLOG import LOG, PROBLEM
 
 
 def isCacheable(value):
+  # Fast path for plain immutable scalars, the common case for field
+  # default values: they cannot reference persistent objects.
+  if type(value) in (str, bytes, int, float, bool, type(None)):
+    return True
   value = aq_base(value)
   if type(value) is BoundMethod:
     return False
