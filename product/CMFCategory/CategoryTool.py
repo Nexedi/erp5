@@ -921,18 +921,15 @@ class CategoryTool(BaseTool):
       settings rarely change, so cache both for the current
       transaction. The cache is only used while the cached object is
       unchanged in this transaction: a modified object (_p_changed,
-      e.g. just edited or newly created) always bypasses it, and the
-      stored _p_serial guards against a stale instance after a
-      reload, so an edit can never be hidden by the cache.
+      e.g. just edited or newly created) always bypasses it, so an
+      edit can never be hidden by the cache.
       """
       cache = getTransactionalVariable().setdefault(
         'baseCategoryAcquisitionConfig', {})
       cached = cache.get(base_category)
       if cached is not None:
-        value, config, serial = cached
-        aq_value = aq_base(value)
-        if getattr(aq_value, '_p_serial', None) == serial \
-           and not aq_value._p_changed:
+        value, config = cached
+        if not getattr(aq_base(value), '_p_changed', True):
           return value, config
       # _getOb avoids the linear containment scan done by OFS get()
       # ('key in self' over all base categories).
@@ -949,10 +946,8 @@ class CategoryTool(BaseTool):
         tuple(value.getAcquisitionBaseCategoryList()),
         tuple(value.getFallbackBaseCategoryList()),
       )
-      aq_value = aq_base(value)
-      if not aq_value._p_changed \
-         and getattr(aq_value, '_p_serial', None) is not None:
-        cache[base_category] = (value, config, aq_value._p_serial)
+      if not getattr(aq_base(value), '_p_changed', True):
+        cache[base_category] = (value, config)
       return value, config
 
     def _getSingleCategoryAcquiredMembershipList(self, context, base_category,
