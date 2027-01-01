@@ -28,6 +28,8 @@
 
 import zope.interface
 from AccessControl import ClassSecurityInfo
+from Acquisition import aq_base
+from Products.ERP5Type.TransactionalVariable import getTransactionalVariable
 from Products.ERP5Type.Globals import InitializeClass
 from Products.ERP5Type import Permissions
 from Products.ERP5Type.Core.Predicate import Predicate
@@ -171,6 +173,74 @@ class RuleMixin(Predicate):
     Return the movement lists to provide to the movement generator
     """
 
+  def _getTesterLists(self):
+    """Return the tester lists of this rule as a dict, cached per
+    transaction.
+
+    Building them scans this rule's contained testers and reads each
+    tester's provider flags and tested property list, and expansion
+    asks for them on every diff/extend call for the same rule. The
+    lists only depend on the rule and its testers, so cache them
+    keyed by the rule, validated by the rule's and testers' serials
+    and _p_changed flags: any mid-transaction edit bypasses the
+    cache, and it does not survive the transaction boundary.
+    """
+    cache = getTransactionalVariable().setdefault('ruleTesterListCache', {})
+    aq_self = aq_base(self)
+    cached = cache.get(aq_self)
+    if cached is not None:
+      rule_serial, tester_tuple, tester_serial_tuple, tester_lists = cached
+      if getattr(aq_self, '_p_serial', None) == rule_serial \
+         and not getattr(aq_self, '_p_changed', True) \
+         and all(getattr(aq_base(tester), '_p_serial', None) == serial
+                 and not getattr(aq_base(tester), '_p_changed', True)
+                 for tester, serial
+                 in zip(tester_tuple, tester_serial_tuple)):
+        return tester_lists
+    tester_tuple = tuple(self.objectValues(
+      portal_type=self.getPortalDivergenceTesterTypeList()))
+    divergence_tester_list = []
+    divergence_tester_list_including_quantity = []
+    updating_tester_list = []
+    updating_tester_list_including_quantity = []
+    matching_tester_list = []
+    quantity_tester_list = []
+    for tester in tester_tuple:
+      has_quantity = 'quantity' in tester.getTestedPropertyList()
+      if tester.isDivergenceProvider():
+        divergence_tester_list_including_quantity.append(tester)
+        if not has_quantity:
+          divergence_tester_list.append(tester)
+      if tester.isUpdatingProvider():
+        updating_tester_list_including_quantity.append(tester)
+        if not has_quantity:
+          updating_tester_list.append(tester)
+      if tester.isMatchingProvider():
+        matching_tester_list.append(tester)
+      if has_quantity:
+        quantity_tester_list.append(tester)
+    tester_lists = {
+      'divergence': divergence_tester_list,
+      'divergence_including_quantity':
+        divergence_tester_list_including_quantity,
+      'updating': updating_tester_list,
+      'updating_including_quantity':
+        updating_tester_list_including_quantity,
+      'matching': matching_tester_list,
+      'quantity': quantity_tester_list,
+    }
+    tester_serial_tuple = tuple(
+      getattr(aq_base(tester), '_p_serial', None)
+      for tester in tester_tuple)
+    if None not in tester_serial_tuple \
+       and not getattr(aq_self, '_p_changed', True) \
+       and all(not getattr(aq_base(tester), '_p_changed', True)
+               for tester in tester_tuple):
+      cache[aq_self] = (
+        getattr(aq_self, '_p_serial', None), tester_tuple,
+        tester_serial_tuple, tester_lists)
+    return tester_lists
+
   def _getDivergenceTesterList(self, exclude_quantity=True):
     """
     Return the applicable divergence testers which must
@@ -180,17 +250,10 @@ class RuleMixin(Predicate):
      exclude_quantity -- if set to true, do not consider
                          quantity divergence testers
     """
+    tester_lists = self._getTesterLists()
     if exclude_quantity:
-      return [
-        x for x in self.objectValues(
-          portal_type=self.getPortalDivergenceTesterTypeList())
-        if (x.isDivergenceProvider() and
-            'quantity' not in x.getTestedPropertyList())]
-    else:
-      return [
-        x for x in self.objectValues(
-          portal_type=self.getPortalDivergenceTesterTypeList())
-        if x.isDivergenceProvider()]
+      return list(tester_lists['divergence'])
+    return list(tester_lists['divergence_including_quantity'])
 
   def _getMatchingTesterList(self):
     """
@@ -198,10 +261,7 @@ class RuleMixin(Predicate):
     be used to match movements and build the diff (ie.
     not all divergence testers of the Rule)
     """
-    return [
-      x for x in self.objectValues(
-        portal_type=self.getPortalDivergenceTesterTypeList())
-      if x.isMatchingProvider()]
+    return list(self._getTesterLists()['matching'])
 
   def _getUpdatingTesterList(self, exclude_quantity=False):
     """
@@ -211,25 +271,16 @@ class RuleMixin(Predicate):
     exclude_quantity -- if set to true, do not consider
                         quantity divergence testers
     """
+    tester_lists = self._getTesterLists()
     if exclude_quantity:
-      return [
-        x for x in self.objectValues(
-          portal_type=self.getPortalDivergenceTesterTypeList())
-        if (x.isUpdatingProvider() and
-            'quantity' not in x.getTestedPropertyList())]
-    else:
-      return [
-        x for x in self.objectValues(
-          portal_type=self.getPortalDivergenceTesterTypeList())
-        if x.isUpdatingProvider()]
+      return list(tester_lists['updating'])
+    return list(tester_lists['updating_including_quantity'])
 
   def _getQuantityTesterList(self):
     """
     Return the applicable quantity divergence testers.
     """
-    tester_list = self.objectValues(
-      portal_type=self.getPortalDivergenceTesterTypeList())
-    return [x for x in tester_list if 'quantity' in x.getTestedPropertyList()]
+    return list(self._getTesterLists()['quantity'])
 
   def _newProfitAndLossMovement(self, prevision_movement):
     """
