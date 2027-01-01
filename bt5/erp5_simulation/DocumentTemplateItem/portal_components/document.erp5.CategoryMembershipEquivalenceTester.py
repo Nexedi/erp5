@@ -90,9 +90,11 @@ class CategoryMembershipEquivalenceTester(Predicate, EquivalenceTesterMixin):
 
     # XXX do we have configurable parameter for this divergence tester ?
     # like ambiguity...
-    property_name = getattr(self, 'getTranslatedTestedPropertyTitle', lambda: None)() or \
-                    tested_property
     if sorted(decision_value) != sorted(prevision_value):
+      # Only computed on mismatch: resolving the translated title is
+      # expensive and the title is unused when values match.
+      property_name = getattr(self, 'getTranslatedTestedPropertyTitle', lambda: None)() or \
+                      tested_property
       return (
         prevision_value, decision_value,
         'There is difference of ${property_name} between decision \

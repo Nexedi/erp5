@@ -87,8 +87,6 @@ class FloatEquivalenceTester(Predicate, EquivalenceTesterMixin):
                                      prevision_movement, prevision_value,
                                      decision_movement, decision_value):
     tested_property = self.getTestedProperty()
-    property_name = getattr(self, 'getTranslatedTestedPropertyTitle', lambda: None)() or \
-                    tested_property
     if (tested_property == 'quantity' and
         prevision_movement.getDelivery() == decision_movement.getRelativeUrl()):
       decision_value *= prevision_movement.getDeliveryRatio()
@@ -106,7 +104,10 @@ class FloatEquivalenceTester(Predicate, EquivalenceTesterMixin):
     delta = abs(decision_value - prevision_value)
 
     def getMappingDict(**kw):
-      mapping_dict = {'property_name': property_name,
+      # Only computed on mismatch (getMappingDict is only called from
+      # mismatch branches): resolving the translated title is
+      # expensive and the title is unused when values match.
+      mapping_dict = {'property_name': getattr(self, 'getTranslatedTestedPropertyTitle', lambda: None)() or tested_property,
                       'decision_value': decision_value,
                       'prevision_value': prevision_value}
       mapping_dict.update(**kw)

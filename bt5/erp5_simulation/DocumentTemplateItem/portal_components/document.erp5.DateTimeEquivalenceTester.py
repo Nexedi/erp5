@@ -76,12 +76,14 @@ class DateTimeEquivalenceTester(Predicate, EquivalenceTesterMixin):
     # for these properties.
     absolute_tolerance_min = self.getProperty('quantity_range_min') or \
                              self.getProperty('quantity')
-    property_name = getattr(self, 'getTranslatedTestedPropertyTitle', lambda: None)() or \
-                    tested_property
     explanation_start = 'The difference of ${property_name} between decision \
       ${decision_value} and prevision ${prevision_value} '
     if absolute_tolerance_min is not None and \
        delta < absolute_tolerance_min:
+      # Only computed on mismatch: resolving the translated title is
+      # expensive and the title is unused when values match.
+      property_name = getattr(self, 'getTranslatedTestedPropertyTitle', lambda: None)() or \
+                      tested_property
       return (
         prevision_value, decision_value,
         explanation_start + 'is less than ${value}.',
@@ -93,6 +95,8 @@ class DateTimeEquivalenceTester(Predicate, EquivalenceTesterMixin):
                              self.getProperty('quantity')
     if absolute_tolerance_max is not None and \
        delta > absolute_tolerance_max:
+      property_name = getattr(self, 'getTranslatedTestedPropertyTitle', lambda: None)() or \
+                      tested_property
       return (
         prevision_value, decision_value,
         explanation_start + 'is larger than ${value}.',
