@@ -67,21 +67,18 @@ class WorkflowState(IdAsReferenceMixin("state_"),
     getCategoryList() copies the category list on every call and
     these getters are called for every action/guard check; the
     destination categories only change when this state is modified
-    in the transaction, which the _p_serial/_p_changed validation
-    guards against.
+    in the transaction, which the _p_changed check guards against.
     """
     cache = getTransactionalVariable().setdefault(
       'workflowStateDestinationPathCache', {})
     aq_self = aq_base(self)
-    serial = getattr(aq_self, '_p_serial', None)
     cached = cache.get(aq_self)
-    if cached is not None and serial is not None \
-       and serial == cached[0] and not aq_self._p_changed:
-      return cached[1]
+    if cached is not None and not getattr(aq_self, '_p_changed', True):
+      return cached
     path_tuple = tuple(path for path in self.getCategoryList()
                        if path.startswith('destination/'))
-    if serial is not None and not aq_self._p_changed:
-      cache[aq_self] = (serial, path_tuple)
+    if not getattr(aq_self, '_p_changed', True):
+      cache[aq_self] = path_tuple
     return path_tuple
 
   # XXX(PERF): hack to see Category Tool responsability in new workflow slowness
