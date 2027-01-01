@@ -52,6 +52,8 @@ class TestERP5Workflow(ERP5TypeTestCase):
     #self.portal.migrateToPortalWorkflowClass()
     self.workflow_module = self.portal.portal_workflow
     self.login() # as Manager
+    if 'wf' in self.workflow_module:
+      self.workflow_module.manage_delObjects(ids=['wf'])
 
 
   def test_SimpleWorkflow(self):
@@ -75,7 +77,7 @@ class TestERP5Workflow(ERP5TypeTestCase):
     workflow.setSourceValue(state1)
     # create a document and associate it to this workflow
     self.portal.portal_types.Folder.setTypeWorkflowList(['wf'])
-    doc = self.portal.newContent(portal_type='Folder', id='test_doc')
+    doc = self.portal.newContent(portal_type='Folder')
     self.assertEqual('state1', workflow._getWorkflowStateOf(doc, id_only=1))
 
     # pass a transition
@@ -123,7 +125,7 @@ class TestERP5Workflow(ERP5TypeTestCase):
     variable1.setReference('variable1')
     variable1.setVariableDefaultExpression('user/getUserName')
     self.portal.portal_types.Folder.setTypeWorkflowList(['wf'])
-    doc = self.portal.newContent(portal_type='Folder', id='test_doc')
+    doc = self.portal.newContent(portal_type='Folder')
     workflow._executeTransition(doc,transition1)
     current_state = workflow.getCurrentStatusDict(doc)
     self.assertTrue(isinstance(current_state, dict))
@@ -240,7 +242,7 @@ class TestERP5Workflow(ERP5TypeTestCase):
                        ['after_script/' + script.getRelativeUrl()])
 
     self.portal.portal_types.Folder.setTypeWorkflowList(['wf'])
-    doc = self.portal.newContent(portal_type='Folder', id='test_doc')
+    doc = self.portal.newContent(portal_type='Folder')
 
     workflow._executeTransition(doc, transition1)
     self.assertEqual('After script was executed.', doc.getDescription())
@@ -268,7 +270,7 @@ class TestERP5Workflow(ERP5TypeTestCase):
     transition1.setCategoryList(transition1.getCategoryList() +
                        ['before_script/' + script.getRelativeUrl()])
     self.portal.portal_types.Folder.setTypeWorkflowList(['wf'])
-    doc = self.portal.newContent(portal_type='Folder', id='test_doc')
+    doc = self.portal.newContent(portal_type='Folder')
 
     workflow._executeTransition(doc, transition1)
     self.assertEqual('Before script was executed.', doc.getDescription())
