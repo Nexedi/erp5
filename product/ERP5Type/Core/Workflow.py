@@ -760,21 +760,15 @@ class Workflow(XMLObject):
   def getVariableValueList(self):
     # objectValues() scans the whole workflow folder on every call,
     # and this is called on every transition execution. Cache the
-    # result for the current transaction; it is only used while this
-    # workflow is unchanged in the transaction (adding/removing a
-    # variable modifies the workflow folder), so edits are never
-    # hidden by the cache.
+    # result for the current transaction.
     cache = getTransactionalVariable().setdefault(
       'workflowVariableValueListCache', {})
     aq_self = aq_base(self)
-    serial = getattr(aq_self, '_p_serial', None)
     cached = cache.get(aq_self)
-    if cached is not None and serial is not None \
-       and serial == cached[0] and not aq_self._p_changed:
-      return list(cached[1])
+    if cached is not None:
+      return cached
     variable_list = self.objectValues(portal_type="Workflow Variable")
-    if serial is not None and not aq_self._p_changed:
-      cache[aq_self] = (serial, tuple(variable_list))
+    cache[aq_self] = variable_list
     return variable_list
 
   def _getTransitionExpressionDict(self, tdef):
@@ -783,17 +777,14 @@ class Workflow(XMLObject):
     cache = getTransactionalVariable().setdefault(
       'workflowTransitionExpressionDictCache', {})
     aq_tdef = aq_base(tdef)
-    serial = getattr(aq_tdef, '_p_serial', None)
     cached = cache.get(aq_tdef)
-    if cached is not None and serial is not None \
-       and serial == cached[0] and not aq_tdef._p_changed:
-      return cached[1]
+    if cached is not None:
+      return cached
     expression_dict = {
       variable.getCausalityId(): variable.getVariableDefaultExpressionInstance()
       for variable in tdef.objectValues(portal_type='Workflow Transition Variable')
     }
-    if serial is not None and not aq_tdef._p_changed:
-      cache[aq_tdef] = (serial, expression_dict)
+    cache[aq_tdef] = expression_dict
     return expression_dict
 
   security.declareProtected(Permissions.AccessContentsInformation,
