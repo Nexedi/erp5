@@ -30,8 +30,10 @@
 ##############################################################################
 
 from AccessControl import ClassSecurityInfo
+from Acquisition import aq_base
 
 from Products.ERP5Type import Permissions, PropertySheet, interfaces
+from Products.ERP5Type.TransactionalVariable import getTransactionalVariable
 from erp5.component.document.Path import Path
 from erp5.component.module.ExplanationCache import _getExplanationCache
 from erp5.component.interface.ITradeModelPath import ITradeModelPath
@@ -137,6 +139,29 @@ class TradeModelPath(Path):
     # we can also configure if we want the script to define **all** categories,
     # which means that if script does not return some categories they are not
     # set on the resulting movement, even if they were set on the input movement.
+    # The result only depends on this path and the context, both of
+    # which are unchanged during an expansion transaction unless
+    # edited (which sets _p_changed and bypasses the cache), so cache
+    # it per transaction: the same (path, amount) pairs recur for
+    # every rule expanding the same movement.
+    try:
+      cache_key = (aq_base(self),
+                   aq_base(context) if context is not None else None,
+                   tuple(sorted(kw.items())))
+      hash(cache_key)
+    except TypeError:
+      cache_key = None
+    cache = None
+    if cache_key is not None \
+       and not getattr(aq_base(self), '_p_changed', True) \
+       and (context is None
+            or not getattr(aq_base(context), '_p_changed', True)):
+      cache = getTransactionalVariable().setdefault(
+        'tradeModelPathArrowCategoryCache', {})
+      try:
+        return dict(cache[cache_key])
+      except KeyError:
+        pass
     result = {}
     dynamic_category_list = self._getDynamicCategoryList(context)
     for base_category_list, script_replace_category in (
@@ -157,6 +182,8 @@ class TradeModelPath(Path):
                 dynamic_category_list, base_category, **kw)
           if category_url_list:
             result[base_category] = category_url_list
+    if cache is not None:
+      cache[cache_key] = result
     return result
 
   def _filterCategoryList(
