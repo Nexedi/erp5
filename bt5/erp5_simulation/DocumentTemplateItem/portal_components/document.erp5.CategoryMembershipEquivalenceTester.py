@@ -60,25 +60,22 @@ class CategoryMembershipEquivalenceTester(Predicate, EquivalenceTesterMixin):
   @staticmethod
   def _getTestedPropertyValue(movement, property): # pylint: disable=redefined-builtin
     # What about using getCategoryMembershipList for Simulation Movements ?
-    # Memoize per transaction for persistent movements: the same
-    # movement is compared against many counterparts during expansion
-    # (hash-key generation, _compare, getUpdatablePropertyDict), and
-    # its acquired categories cannot change without editing it, which
-    # sets _p_changed and bypasses the cache. Temp/new movements
-    # always bypass as well.
-    aq_movement = aq_base(movement)
-    if not getattr(aq_movement, '_p_changed', True):
-      cache = getTransactionalVariable().setdefault(
-        'categoryMembershipTestedPropertyValueCache', {})
-      cache_key = (aq_movement, property)
-      try:
-        return list(cache[cache_key])
-      except KeyError:
-        pass
-      value = movement.getAcquiredCategoryMembershipList(property)
-      cache[cache_key] = tuple(value)
-      return value
-    return movement.getAcquiredCategoryMembershipList(property)
+    # Memoize per transaction: the same movement is compared against
+    # many counterparts during expansion (hash-key generation,
+    # _compare, getUpdatablePropertyDict). Deliberately no
+    # invalidation within the transaction: movements' categories are
+    # not modified and expected to take effect within a single
+    # transaction, and the cache does not survive its boundary.
+    cache = getTransactionalVariable().setdefault(
+      'categoryMembershipTestedPropertyValueCache', {})
+    cache_key = (aq_base(movement), property)
+    try:
+      return list(cache[cache_key])
+    except KeyError:
+      pass
+    value = movement.getAcquiredCategoryMembershipList(property)
+    cache[cache_key] = tuple(value)
+    return value
 
   @staticmethod
   def getTestedPropertyText(movement, property): # pylint: disable=redefined-builtin

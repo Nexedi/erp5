@@ -919,21 +919,16 @@ class CategoryTool(BaseTool):
       for the portal type list, TALES evaluation through the RAM cache
       whose key generation repr()s the object), while base category
       settings rarely change, so cache both for the current
-      transaction. The cache is only used while the cached object is
-      unchanged in this transaction: a modified object (_p_changed,
-      e.g. just edited or newly created) always bypasses it, so an
-      edit can never be hidden by the cache. Transient objects
-      (_p_jar is None, never marked _p_changed) bypass it as well.
+      transaction. Deliberately no invalidation within the
+      transaction: base category settings are not modified and
+      expected to take effect within a single (simulation/expansion)
+      transaction, and the cache does not survive its boundary.
       """
       cache = getTransactionalVariable().setdefault(
         'baseCategoryAcquisitionConfig', {})
       cached = cache.get(base_category)
       if cached is not None:
-        value, config = cached
-        aq_value = aq_base(value)
-        if getattr(aq_value, '_p_jar', None) is not None \
-           and not aq_value._p_changed:
-          return value, config
+        return cached
       # _getOb avoids the linear containment scan done by OFS get()
       # ('key in self' over all base categories).
       value = self._getOb(base_category, None)
@@ -949,10 +944,7 @@ class CategoryTool(BaseTool):
         tuple(value.getAcquisitionBaseCategoryList()),
         tuple(value.getFallbackBaseCategoryList()),
       )
-      aq_value = aq_base(value)
-      if getattr(aq_value, '_p_jar', None) is not None \
-         and not aq_value._p_changed:
-        cache[base_category] = (value, config)
+      cache[base_category] = (value, config)
       return value, config
 
     def _getSingleCategoryAcquiredMembershipList(self, context, base_category,

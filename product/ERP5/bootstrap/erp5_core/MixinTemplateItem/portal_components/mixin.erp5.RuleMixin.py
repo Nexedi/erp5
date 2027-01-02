@@ -181,23 +181,16 @@ class RuleMixin(Predicate):
     tester's provider flags and tested property list, and expansion
     asks for them on every diff/extend call for the same rule. The
     lists only depend on the rule and its testers, so cache them
-    keyed by the rule, validated by the rule's and testers'
-    _p_changed flags: any mid-transaction edit bypasses the cache,
-    and it does not survive the transaction boundary.
+    keyed by the rule for the duration of the transaction, without
+    invalidation: testers are not modified and expected to take
+    effect within a single transaction, and the cache does not
+    survive the transaction boundary.
     """
     cache = getTransactionalVariable().setdefault('ruleTesterListCache', {})
     aq_self = aq_base(self)
     cached = cache.get(aq_self)
     if cached is not None:
-      tester_tuple, tester_lists = cached
-      # Only DB-registered objects may use the cache: transient/temp
-      # objects have _p_jar is None and are never marked _p_changed.
-      if getattr(aq_self, '_p_jar', None) is not None \
-         and not getattr(aq_self, '_p_changed', True) \
-         and all(getattr(aq_base(tester), '_p_jar', None) is not None
-                 and not getattr(aq_base(tester), '_p_changed', True)
-                 for tester in tester_tuple):
-        return tester_lists
+      return cached[1]
     tester_tuple = tuple(self.objectValues(
       portal_type=self.getPortalDivergenceTesterTypeList()))
     divergence_tester_list = []
@@ -230,12 +223,7 @@ class RuleMixin(Predicate):
       'matching': matching_tester_list,
       'quantity': quantity_tester_list,
     }
-    if getattr(aq_self, '_p_jar', None) is not None \
-       and not getattr(aq_self, '_p_changed', True) \
-       and all(getattr(aq_base(tester), '_p_jar', None) is not None
-               and not getattr(aq_base(tester), '_p_changed', True)
-               for tester in tester_tuple):
-      cache[aq_self] = (tester_tuple, tester_lists)
+    cache[aq_self] = (tester_tuple, tester_lists)
     return tester_lists
 
   def _getDivergenceTesterList(self, exclude_quantity=True):

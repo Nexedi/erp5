@@ -139,11 +139,12 @@ class TradeModelPath(Path):
     # we can also configure if we want the script to define **all** categories,
     # which means that if script does not return some categories they are not
     # set on the resulting movement, even if they were set on the input movement.
-    # The result only depends on this path and the context, both of
-    # which are unchanged during an expansion transaction unless
-    # edited (which sets _p_changed and bypasses the cache), so cache
-    # it per transaction: the same (path, amount) pairs recur for
-    # every rule expanding the same movement.
+    # The result only depends on this path and the context, so cache
+    # it per transaction (the same (path, amount) pairs recur for
+    # every rule expanding the same movement), without invalidation:
+    # paths/contexts are not modified and expected to take effect
+    # within a single transaction, and the cache does not survive
+    # the transaction boundary.
     try:
       cache_key = (aq_base(self),
                    aq_base(context) if context is not None else None,
@@ -151,16 +152,8 @@ class TradeModelPath(Path):
       hash(cache_key)
     except TypeError:
       cache_key = None
-    # Only DB-registered objects may use the cache: transient/temp
-    # objects have _p_jar is None and ZODB never marks them
-    # _p_changed, so edits to them would be hidden by the cache.
     cache = None
-    if cache_key is not None \
-       and getattr(aq_base(self), '_p_jar', None) is not None \
-       and not getattr(aq_base(self), '_p_changed', True) \
-       and (context is None
-            or (getattr(aq_base(context), '_p_jar', None) is not None
-                and not getattr(aq_base(context), '_p_changed', True))):
+    if cache_key is not None:
       cache = getTransactionalVariable().setdefault(
         'tradeModelPathArrowCategoryCache', {})
       try:

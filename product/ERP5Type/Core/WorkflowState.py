@@ -65,24 +65,20 @@ class WorkflowState(IdAsReferenceMixin("state_"),
     paths, cached per transaction.
 
     getCategoryList() copies the category list on every call and
-    these getters are called for every action/guard check; the
-    destination categories only change when this state is modified
-    in the transaction, which the _p_changed check guards against.
+    these getters are called for every action/guard check. Cached
+    per transaction without invalidation: destination categories
+    are not modified and expected to take effect within a single
+    transaction, and the cache does not survive its boundary.
     """
     cache = getTransactionalVariable().setdefault(
       'workflowStateDestinationPathCache', {})
     aq_self = aq_base(self)
-    # Only DB-registered objects may use the cache: transient/temp
-    # objects have _p_jar is None and are never marked _p_changed.
-    cacheable = getattr(aq_self, '_p_jar', None) is not None \
-      and not getattr(aq_self, '_p_changed', True)
-    cached = cache.get(aq_self) if cacheable else None
+    cached = cache.get(aq_self)
     if cached is not None:
       return cached
     path_tuple = tuple(path for path in self.getCategoryList()
                        if path.startswith('destination/'))
-    if cacheable:
-      cache[aq_self] = path_tuple
+    cache[aq_self] = path_tuple
     return path_tuple
 
   # XXX(PERF): hack to see Category Tool responsability in new workflow slowness

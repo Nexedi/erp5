@@ -35,7 +35,6 @@ from Products.ERP5Type.Globals import InitializeClass
 from Products.ERP5Type import Permissions
 from Products.ERP5Type.UnrestrictedMethod import UnrestrictedMethod
 from Products.ERP5Type.TransactionalVariable import getTransactionalVariable
-from Acquisition import aq_base
 import six
 
 class RuleTool(BaseTool):
@@ -117,18 +116,17 @@ class RuleTool(BaseTool):
     # The catalog search itself does not depend on the movement (only
     # the per-rule tests below do), and this is called for every
     # simulation movement expansion, so cache its result for the
-    # current transaction. The cache is bypassed while this tool is
-    # modified in the transaction (rules added/removed); rules are
-    # validated outside simulation transactions, and the cache does
-    # not survive the transaction boundary.
+    # current transaction, without invalidation: rules are not
+    # added/removed/validated and expected to take effect within a
+    # single transaction, and the cache does not survive the
+    # transaction boundary.
     rule_object_list = None
     try:
       search_key = tuple(sorted(kw.items()))
       hash(search_key)
     except TypeError:
       search_key = None
-    if search_key is not None \
-       and not getattr(aq_base(self), '_p_changed', True):
+    if search_key is not None:
       cache = getTransactionalVariable().setdefault(
         'ruleToolCatalogSearchCache', {})
       rule_object_list = cache.get(search_key)
@@ -138,8 +136,7 @@ class RuleTool(BaseTool):
         portal.portal_catalog.unrestrictedSearchResults(
           portal_type=portal.getPortalRuleTypeList(),
           validation_state="validated", **kw)] #XXX "validated" is hardcoded
-      if search_key is not None \
-         and not getattr(aq_base(self), '_p_changed', True):
+      if search_key is not None:
         cache[search_key] = rule_object_list
     rule_list = []
     for rule in rule_object_list:
