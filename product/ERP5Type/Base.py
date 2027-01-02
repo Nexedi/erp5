@@ -67,6 +67,7 @@ from Products.ERP5Type.Utils import convertToUpperCase, convertToMixedCase
 from Products.ERP5Type.Utils import createExpressionContext, simple_decorator
 from Products.ERP5Type.Utils import INFINITE_SET
 from Products.ERP5Type.Utils import deprecated
+from Products.ERP5Type.TransactionalVariable import getTransactionalVariable
 from Products.ERP5Type.Utils import ensure_list
 from Products.ERP5Type.Accessor.Accessor import Accessor
 from Products.ERP5Type.Accessor.Constant import PropertyGetter as ConstantGetter
@@ -907,16 +908,20 @@ class Base(
 
   # Utils
   def _getCategoryTool(self):
-    # Cache on the instance as a volatile attribute (not persisted,
-    # and dropped when the object is reloaded): getPortalObject()
-    # walks the acquisition chain on every call, and this is called
-    # for every acquired category lookup. A document belongs to a
-    # single portal for its lifetime, so the cached tool stays valid.
+    # Cache per transaction, keyed by the unwrapped instance:
+    # getPortalObject() walks the acquisition chain on every call,
+    # and this is called for every acquired category lookup. The
+    # cache must not outlive the transaction, because the returned
+    # aq_inner(...) wrapper embeds the current acquisition chain
+    # (e.g. the REQUEST used to generate absolute URLs) - caching it
+    # on the instance would leak a previous request's chain into
+    # later requests reusing the loaded instance.
+    cache = getTransactionalVariable().setdefault('categoryToolCache', {})
     aq_self = aq_base(self)
-    tool = aq_self.__dict__.get('_v_category_tool')
+    tool = cache.get(aq_self)
     if tool is None:
       tool = aq_inner(self.getPortalObject().portal_categories)
-      aq_self.__dict__['_v_category_tool'] = tool
+      cache[aq_self] = tool
     return tool
 
   def _getTypesTool(self):
