@@ -190,8 +190,12 @@ class RuleMixin(Predicate):
     cached = cache.get(aq_self)
     if cached is not None:
       tester_tuple, tester_lists = cached
-      if not getattr(aq_self, '_p_changed', True) \
-         and all(not getattr(aq_base(tester), '_p_changed', True)
+      # Only DB-registered objects may use the cache: transient/temp
+      # objects have _p_jar is None and are never marked _p_changed.
+      if getattr(aq_self, '_p_jar', None) is not None \
+         and not getattr(aq_self, '_p_changed', True) \
+         and all(getattr(aq_base(tester), '_p_jar', None) is not None
+                 and not getattr(aq_base(tester), '_p_changed', True)
                  for tester in tester_tuple):
         return tester_lists
     tester_tuple = tuple(self.objectValues(
@@ -226,8 +230,10 @@ class RuleMixin(Predicate):
       'matching': matching_tester_list,
       'quantity': quantity_tester_list,
     }
-    if not getattr(aq_self, '_p_changed', True) \
-       and all(not getattr(aq_base(tester), '_p_changed', True)
+    if getattr(aq_self, '_p_jar', None) is not None \
+       and not getattr(aq_self, '_p_changed', True) \
+       and all(getattr(aq_base(tester), '_p_jar', None) is not None
+               and not getattr(aq_base(tester), '_p_changed', True)
                for tester in tester_tuple):
       cache[aq_self] = (tester_tuple, tester_lists)
     return tester_lists
