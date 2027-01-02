@@ -72,12 +72,16 @@ class WorkflowState(IdAsReferenceMixin("state_"),
     cache = getTransactionalVariable().setdefault(
       'workflowStateDestinationPathCache', {})
     aq_self = aq_base(self)
-    cached = cache.get(aq_self)
-    if cached is not None and not getattr(aq_self, '_p_changed', True):
+    # Only DB-registered objects may use the cache: transient/temp
+    # objects have _p_jar is None and are never marked _p_changed.
+    cacheable = getattr(aq_self, '_p_jar', None) is not None \
+      and not getattr(aq_self, '_p_changed', True)
+    cached = cache.get(aq_self) if cacheable else None
+    if cached is not None:
       return cached
     path_tuple = tuple(path for path in self.getCategoryList()
                        if path.startswith('destination/'))
-    if not getattr(aq_self, '_p_changed', True):
+    if cacheable:
       cache[aq_self] = path_tuple
     return path_tuple
 
