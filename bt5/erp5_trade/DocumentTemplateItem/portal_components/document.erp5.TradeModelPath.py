@@ -151,11 +151,16 @@ class TradeModelPath(Path):
       hash(cache_key)
     except TypeError:
       cache_key = None
+    # Only DB-registered objects may use the cache: transient/temp
+    # objects have _p_jar is None and ZODB never marks them
+    # _p_changed, so edits to them would be hidden by the cache.
     cache = None
     if cache_key is not None \
+       and getattr(aq_base(self), '_p_jar', None) is not None \
        and not getattr(aq_base(self), '_p_changed', True) \
        and (context is None
-            or not getattr(aq_base(context), '_p_changed', True)):
+            or (getattr(aq_base(context), '_p_jar', None) is not None
+                and not getattr(aq_base(context), '_p_changed', True))):
       cache = getTransactionalVariable().setdefault(
         'tradeModelPathArrowCategoryCache', {})
       try:
