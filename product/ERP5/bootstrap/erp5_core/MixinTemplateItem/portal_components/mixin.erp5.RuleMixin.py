@@ -181,21 +181,18 @@ class RuleMixin(Predicate):
     tester's provider flags and tested property list, and expansion
     asks for them on every diff/extend call for the same rule. The
     lists only depend on the rule and its testers, so cache them
-    keyed by the rule, validated by the rule's and testers' serials
-    and _p_changed flags: any mid-transaction edit bypasses the
-    cache, and it does not survive the transaction boundary.
+    keyed by the rule, validated by the rule's and testers'
+    _p_changed flags: any mid-transaction edit bypasses the cache,
+    and it does not survive the transaction boundary.
     """
     cache = getTransactionalVariable().setdefault('ruleTesterListCache', {})
     aq_self = aq_base(self)
     cached = cache.get(aq_self)
     if cached is not None:
-      rule_serial, tester_tuple, tester_serial_tuple, tester_lists = cached
-      if getattr(aq_self, '_p_serial', None) == rule_serial \
-         and not getattr(aq_self, '_p_changed', True) \
-         and all(getattr(aq_base(tester), '_p_serial', None) == serial
-                 and not getattr(aq_base(tester), '_p_changed', True)
-                 for tester, serial
-                 in zip(tester_tuple, tester_serial_tuple)):
+      tester_tuple, tester_lists = cached
+      if not getattr(aq_self, '_p_changed', True) \
+         and all(not getattr(aq_base(tester), '_p_changed', True)
+                 for tester in tester_tuple):
         return tester_lists
     tester_tuple = tuple(self.objectValues(
       portal_type=self.getPortalDivergenceTesterTypeList()))
@@ -229,16 +226,10 @@ class RuleMixin(Predicate):
       'matching': matching_tester_list,
       'quantity': quantity_tester_list,
     }
-    tester_serial_tuple = tuple(
-      getattr(aq_base(tester), '_p_serial', None)
-      for tester in tester_tuple)
-    if None not in tester_serial_tuple \
-       and not getattr(aq_self, '_p_changed', True) \
+    if not getattr(aq_self, '_p_changed', True) \
        and all(not getattr(aq_base(tester), '_p_changed', True)
                for tester in tester_tuple):
-      cache[aq_self] = (
-        getattr(aq_self, '_p_serial', None), tester_tuple,
-        tester_serial_tuple, tester_lists)
+      cache[aq_self] = (tester_tuple, tester_lists)
     return tester_lists
 
   def _getDivergenceTesterList(self, exclude_quantity=True):
